@@ -101,8 +101,12 @@
   white-space: nowrap;
 }
 
-.State.State_learning,
-.State.State_relearning {
+.State.State_unadded {
+  background-color: rgba(var(--color-blue-600) / 0.3);
+  color: rgb(var(--color-blue-600));
+}
+
+.State.State_learning {
   background-color: rgba(var(--color-orange-600) / 0.3);
   color: rgb(var(--color-orange-600));
 }
@@ -110,6 +114,11 @@
 .State.State_review {
   background-color: rgba(var(--color-green-600) / 0.3);
   color: rgb(var(--color-green-600));
+}
+
+.State.State_relearning {
+  background-color: rgba(var(--color-red-600) / 0.3);
+  color: rgb(var(--color-red-600));
 }
 
 .Section {

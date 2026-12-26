@@ -21,6 +21,7 @@ import { save } from '@tauri-apps/plugin-dialog'
 import { api, ApiError, contentsApi } from '@/api/client'
 import {
   Button,
+  CommandSelect,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -37,14 +38,23 @@ import { useGoBack } from '@/hooks/useGoBack'
 import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
-import type { Collection, Content } from '@/types'
+import type { Collection, Content, WordState } from '@/types'
 import { cx, formatDate, toDpkgFileName } from '@/utils'
 import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 type CardFilter = 'all' | 'sentence' | 'word' | 'phrase'
+type StatusFilter = 'all' | WordState
 
 const PAGE_SIZE = 20
+
+const contentState = (content: Content): WordState => content.card?.state ?? 'unadded'
+
+const matchesKind = (content: Content, filter: CardFilter): boolean =>
+  filter === 'all' || content.kind === filter
+
+const matchesStatus = (content: Content, filter: StatusFilter): boolean =>
+  filter === 'all' || contentState(content) === filter
 
 const stateLabel = (state: string, t: ReturnType<typeof useTranslate>): string => {
   if (state === 'unadded') {
@@ -76,6 +86,7 @@ const CollectionDetailPage: React.FC = () => {
   const [collection, setCollection] = useState<Collection | null>(null)
   const [contents, setContents] = useState<Content[]>([])
   const [filter, setFilter] = useState<CardFilter>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -119,31 +130,52 @@ const CollectionDetailPage: React.FC = () => {
     load()
   }, [load])
 
+  const counts = useMemo<Record<CardFilter, number>>(() => {
+    const next: Record<CardFilter, number> = {
+      all: 0,
+      sentence: 0,
+      word: 0,
+      phrase: 0,
+    }
+    for (const content of contents) {
+      if (!matchesStatus(content, statusFilter)) {
+        continue
+      }
+      next.all += 1
+      next[content.kind] += 1
+    }
+    return next
+  }, [contents, statusFilter])
+
+  const statusCounts = useMemo<Record<StatusFilter, number>>(() => {
+    const next: Record<StatusFilter, number> = {
+      all: 0,
+      unadded: 0,
+      learning: 0,
+      review: 0,
+      relearning: 0,
+    }
+    for (const content of contents) {
+      if (!matchesKind(content, filter)) {
+        continue
+      }
+      next.all += 1
+      next[contentState(content)] += 1
+    }
+    return next
+  }, [contents, filter])
+
+  const items = useMemo(
+    () =>
+      contents.filter(
+        (content) => matchesKind(content, filter) && matchesStatus(content, statusFilter)
+      ),
+    [contents, filter, statusFilter]
+  )
   const sentenceCount = useMemo(
     () => contents.filter((content) => content.kind === 'sentence').length,
     [contents]
   )
-  const phraseCount = useMemo(
-    () => contents.filter((content) => content.kind === 'phrase').length,
-    [contents]
-  )
-  const wordCount = useMemo(
-    () => contents.filter((content) => content.kind === 'word').length,
-    [contents]
-  )
-  const counts: Record<CardFilter, number> = {
-    all: contents.length,
-    sentence: sentenceCount,
-    word: wordCount,
-    phrase: phraseCount,
-  }
-
-  const items = useMemo(() => {
-    if (filter === 'all') {
-      return contents
-    }
-    return contents.filter((content) => content.kind === filter)
-  }, [contents, filter])
   const visibleItems = items.slice(0, visibleCount)
   const hasMore = visibleCount < items.length
   const headerCollection =
@@ -281,6 +313,14 @@ const CollectionDetailPage: React.FC = () => {
     { key: 'phrase', label: t('collections.phrases') },
   ]
 
+  const statusFilters: Array<{ key: StatusFilter; label: string }> = [
+    { key: 'all', label: t('collections.all') },
+    { key: 'unadded', label: t('collections.statusNew') },
+    { key: 'learning', label: t('words.stateLearning') },
+    { key: 'review', label: t('words.stateReview') },
+    { key: 'relearning', label: t('words.stateRelearning') },
+  ]
+
   if (!headerCollection) {
     if (loading) {
       return (
@@ -312,60 +352,104 @@ const CollectionDetailPage: React.FC = () => {
     contentBody = (
       <>
         <div className={s.Filters}>
-          <Select
-            value={filter}
-            aria-label={t('common.select')}
-            onChange={(event) => {
-              setFilter(event.target.value as CardFilter)
-              setVisibleCount(PAGE_SIZE)
-            }}
-          >
-            {filters.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label} ({counts[item.key]})
-              </option>
-            ))}
-          </Select>
+          <div className={s.FilterField}>
+            <span className={s.FilterLabel}>{t('collections.contentType')}</span>
+            <Select
+              value={filter}
+              aria-label={t('collections.contentType')}
+              onChange={(event) => {
+                setFilter(event.target.value as CardFilter)
+                setVisibleCount(PAGE_SIZE)
+              }}
+            >
+              {filters.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.label} ({counts[item.key]})
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className={s.FilterField}>
+            <span className={s.FilterLabel}>{t('collections.studyStatus')}</span>
+            <CommandSelect
+              value={statusFilter}
+              ariaLabel={t('collections.studyStatus')}
+              options={statusFilters.map((item) => ({
+                value: item.key,
+                label: (
+                  <span className={s.StatusOption} data-state={item.key}>
+                    {item.key !== 'all' && <span className={s.StatusDot} />}
+                    {item.label} ({statusCounts[item.key]})
+                  </span>
+                ),
+              }))}
+              onValueChange={(value) => {
+                setStatusFilter(value as StatusFilter)
+                setVisibleCount(PAGE_SIZE)
+              }}
+            />
+          </div>
         </div>
 
         {items.length === 0 ? (
-          <div className={s.Empty}>
-            <Languages />
-            <h2>{t('collections.noCards')}</h2>
-            <p>{t('collections.noCardsDesc')}</p>
-            <div className={s.EmptyActions}>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' }))
-                }
-              >
-                <FileText />
-                {t('collections.newSentence')}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
-                }
-              >
-                <BookOpen />
-                {t('collections.newWord')}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
-                }
-              >
-                <Quote />
-                {t('collections.newPhrase')}
-              </Button>
+          contents.length > 0 ? (
+            <div className={s.Empty}>
+              <Languages />
+              <h2>{t('collections.noFilteredCards')}</h2>
+              <p>{t('collections.noFilteredCardsDesc')}</p>
+              <div className={s.EmptyActions}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setFilter('all')
+                    setStatusFilter('all')
+                    setVisibleCount(PAGE_SIZE)
+                  }}
+                >
+                  {t('collections.clearFilter')}
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className={s.Empty}>
+              <Languages />
+              <h2>{t('collections.noCards')}</h2>
+              <p>{t('collections.noCardsDesc')}</p>
+              <div className={s.EmptyActions}>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' }))
+                  }
+                >
+                  <FileText />
+                  {t('collections.newSentence')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
+                  }
+                >
+                  <BookOpen />
+                  {t('collections.newWord')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
+                  }
+                >
+                  <Quote />
+                  {t('collections.newPhrase')}
+                </Button>
+              </div>
+            </div>
+          )
         ) : (
           <div className={s.List}>
             {visibleItems.map((content) => {
+              const state = contentState(content)
               if (content.kind === 'sentence') {
                 return (
                   <article
@@ -389,6 +473,9 @@ const CollectionDetailPage: React.FC = () => {
                         {content.translation || t('review.noTranslation')}
                       </span>
                     </div>
+                    <span className={cx(s.State, s[`State_${state}`])}>
+                      {stateLabel(state, t)}
+                    </span>
                     <ChevronRight className={s.Chevron} />
                   </article>
                 )
@@ -421,8 +508,8 @@ const CollectionDetailPage: React.FC = () => {
                       {parsed.card.due ? ` · ${formatDate(parsed.card.due)}` : ''}
                     </span>
                   </div>
-                  <span className={cx(s.State, s[`State_${parsed.card.state}`])}>
-                    {stateLabel(parsed.card.state, t)}
+                  <span className={cx(s.State, s[`State_${state}`])}>
+                    {stateLabel(state, t)}
                   </span>
                   <ChevronRight className={s.Chevron} />
                 </article>
