@@ -1,4 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
+import { deepCamelKeys, deepSnakeKeys } from 'string-ts'
 import { translate } from '@/services/i18n'
 import type { MessageKey } from '@/services/i18n'
 import type {
@@ -59,7 +60,8 @@ const mapInvokeError = (error: unknown, networkKey: MessageKey = 'error.network'
 
 const call = async <T>(name: string, args?: Record<string, unknown>): Promise<T> => {
   try {
-    return await invoke<T>(name, args)
+    const result = await invoke<unknown>(name, args)
+    return deepCamelKeys(result) as T
   } catch (error) {
     throw mapInvokeError(error)
   }
@@ -77,7 +79,8 @@ export const getBackendInfo = async (): Promise<BackendInfo | null> => {
   if (!backendInfoPromise) {
     backendInfoPromise = (async () => {
       try {
-        return await invoke<BackendInfo>('backend_info')
+        const info = await invoke<BackendInfo>('backend_info')
+        return deepCamelKeys(info) as BackendInfo
       } catch {
         // Running in a plain browser (`npm run dev`), not inside Tauri.
         return null
@@ -98,10 +101,10 @@ const toLocalId = (id: string): number => {
 const toLocalPayload = (payload: object): Record<string, unknown> => {
   const source = payload as Record<string, unknown>
   const next: Record<string, unknown> = { ...source }
-  if ('collection_ids' in source && Array.isArray(source.collection_ids)) {
-    next.collection_ids = source.collection_ids.map((id) => toLocalId(String(id)))
+  if ('collectionIds' in source && Array.isArray(source.collectionIds)) {
+    next.collectionIds = source.collectionIds.map((id) => toLocalId(String(id)))
   }
-  return next
+  return deepSnakeKeys(next) as Record<string, unknown>
 }
 
 const normalizeLocalCollection = (collection: Collection): Collection => {
@@ -138,8 +141,8 @@ const buildFallbackUnits = (sentenceText: string, chunks: Chunk[]): Unit[] => {
         index: 0,
         text: sentenceText,
         kind: 'full',
-        sentence_index: 0,
-        chunk_indexes: [0],
+        sentenceIndex: 0,
+        chunkIndexes: [0],
       },
     ]
   }
@@ -149,8 +152,8 @@ const buildFallbackUnits = (sentenceText: string, chunks: Chunk[]): Unit[] => {
       index: units.length,
       text: chunk.text,
       kind: 'chunk',
-      sentence_index: 0,
-      chunk_indexes: [localIndex],
+      sentenceIndex: 0,
+      chunkIndexes: [localIndex],
     })
     if (localIndex === 0) {
       return
@@ -166,8 +169,8 @@ const buildFallbackUnits = (sentenceText: string, chunks: Chunk[]): Unit[] => {
       index: units.length,
       text,
       kind: isFull ? 'full' : 'cumulative',
-      sentence_index: 0,
-      chunk_indexes: Array.from({ length: localIndex + 1 }, (_, index) => index),
+      sentenceIndex: 0,
+      chunkIndexes: Array.from({ length: localIndex + 1 }, (_, index) => index),
     })
   })
   const seen = new Set<string>()
@@ -208,9 +211,9 @@ const buildFallbackChunkResponse = (inputText: string, parts?: string[] | null):
       text: part,
       translation: null,
       role: isManual ? 'manual' : 'main',
-      role_label: isManual ? '手动' : '主干',
-      start_char: startChar,
-      end_char: startChar + Array.from(part).length,
+      roleLabel: isManual ? '手动' : '主干',
+      startChar: startChar,
+      endChar: startChar + Array.from(part).length,
     })
     cursor = relative + part.length
   })
@@ -218,7 +221,7 @@ const buildFallbackChunkResponse = (inputText: string, parts?: string[] | null):
     text,
     chunks,
     units: buildFallbackUnits(text, chunks),
-    sentence_count: 1,
+    sentenceCount: 1,
   }
 }
 
@@ -414,12 +417,12 @@ export const api = {
 export const contentsApi = {
   list: async (params?: {
     query?: string
-    collection_id?: string | null
+    collectionId?: string | null
     kind?: ContentKind
   }): Promise<Content[]> => {
     const contents = await call<Content[]>('list_contents', {
       query: params?.query ?? null,
-      collectionId: params?.collection_id ? toLocalId(params.collection_id) : null,
+      collectionId: params?.collectionId ? toLocalId(params.collectionId) : null,
       kind: params?.kind ?? null,
     })
     return contents.map(normalizeLocalContent)
@@ -431,11 +434,11 @@ export const contentsApi = {
     }),
 
   queue: async (params?: {
-    collection_id?: string | null
+    collectionId?: string | null
     limit?: number
   }): Promise<Content[]> => {
     const contents = await call<Content[]>('review_queue', {
-      collectionId: params?.collection_id ? toLocalId(params.collection_id) : null,
+      collectionId: params?.collectionId ? toLocalId(params.collectionId) : null,
       limit: params?.limit ?? 20,
     })
     return contents.map(normalizeLocalContent)
@@ -491,7 +494,7 @@ export const contentsApi = {
   recordPractice: async (id: string, payload: PracticePayload): Promise<Content> => {
     const content = await call<Content>('record_content_practice', {
       contentId: toLocalId(id),
-      payload,
+      payload: deepSnakeKeys(payload),
     })
     notifyLocalMutation()
     return normalizeLocalContent(content)

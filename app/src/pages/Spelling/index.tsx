@@ -110,11 +110,11 @@ const SpellingPage: React.FC = () => {
           const chunks = parsed.meta.chunks
           return parsed.meta.units.map((unit) => {
             const text =
-              unit.chunk_indexes
+              unit.chunkIndexes
                 .map((chunkIndex) => chunks[chunkIndex]?.text ?? '')
                 .filter(Boolean)
                 .join(' ') || unit.text
-            const unitTranslation = unit.chunk_indexes
+            const unitTranslation = unit.chunkIndexes
               .map((chunkIndex) => chunks[chunkIndex]?.translation)
               .filter((value): value is string => Boolean(value))
               .join('')
@@ -158,7 +158,7 @@ const SpellingPage: React.FC = () => {
         const content = await contentsApi.get(singleContentId)
         setItems([content])
       } else {
-        setItems(await contentsApi.queue({ collection_id: collectionId, limit }))
+        setItems(await contentsApi.queue({ collectionId: collectionId, limit }))
       }
     } catch (nextError) {
       setItems([])

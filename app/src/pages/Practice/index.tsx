@@ -92,13 +92,13 @@ const PracticePage: React.FC = () => {
   const units = useMemo(() => parsed?.meta.units ?? [], [parsed])
   const currentUnit = units[index] ?? null
   const currentWord = currentUnit
-    ? currentUnit.chunk_indexes
+    ? currentUnit.chunkIndexes
         .map((chunkIndex) => chunks[chunkIndex]?.text ?? '')
         .filter(Boolean)
         .join(' ') || currentUnit.text
     : ''
   const unitTranslation = currentUnit
-    ? currentUnit.chunk_indexes
+    ? currentUnit.chunkIndexes
         .map((chunkIndex) => chunks[chunkIndex]?.translation)
         .filter((value): value is string => Boolean(value))
         .join('')
@@ -336,7 +336,7 @@ const PracticePage: React.FC = () => {
     contentsApi
       .recordPractice(sentence.id, {
         accuracy,
-        duration_seconds: seconds,
+        durationSeconds: seconds,
       })
       .then((updated) => setSentence(updated))
       .catch(() => {})

@@ -105,10 +105,10 @@ const useAiTranslate = (
   const { settings } = useApp()
   const [error, setError] = useState<string | null>(null)
   const llm = useMemo<SentenceLLMConfig | null>(() => {
-    const base_url = settings.llmBaseUrl.trim()
-    const api_key = settings.llmApiKey.trim()
+    const baseUrl = settings.llmBaseUrl.trim()
+    const apiKey = settings.llmApiKey.trim()
     const model = settings.llmModel.trim()
-    return base_url && api_key && model ? { base_url, api_key, model } : null
+    return baseUrl && apiKey && model ? { baseUrl, apiKey, model } : null
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
   const llmAvailable = llm !== null
   const mutation = useMutation({

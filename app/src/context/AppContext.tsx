@@ -219,7 +219,7 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
         if (!next.voices.length || next.voices.includes(previous.voice)) {
           return previous
         }
-        return { ...previous, voice: next.default_voice }
+        return { ...previous, voice: next.defaultVoice }
       })
     } catch (error) {
       setModelsError(error instanceof Error ? error.message : translate('error.voices'))

@@ -76,8 +76,8 @@ const HomePage: React.FC = () => {
 
   const loading = stats === null && error === null
   const week = useMemo(() => buildWeekActivity(stats?.activity ?? []), [stats?.activity])
-  const dueTotal = (stats?.due_words ?? 0) + (stats?.due_sentences ?? 0)
-  const newTotal = (stats?.new_words ?? 0) + (stats?.new_sentences ?? 0)
+  const dueTotal = (stats?.dueWords ?? 0) + (stats?.dueSentences ?? 0)
+  const newTotal = (stats?.newWords ?? 0) + (stats?.newSentences ?? 0)
 
   const cards = [
     {
@@ -91,7 +91,7 @@ const HomePage: React.FC = () => {
     {
       key: 'reviews',
       label: t('home.reviewsToday'),
-      value: stats?.reviews_today ?? 0,
+      value: stats?.reviewsToday ?? 0,
       icon: <FaBook />,
       hint: t('home.dueHint', { due: dueTotal, new: newTotal }),
       onClick: () => setReviewOpen(true),

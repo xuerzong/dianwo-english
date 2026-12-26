@@ -158,7 +158,7 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
           baseUrl,
           error: message,
           logs: [
-            `[sync] start base_url=${baseUrl}`,
+            `[sync] start baseUrl=${baseUrl}`,
             `[sync] failed error=${message}`,
           ],
         })

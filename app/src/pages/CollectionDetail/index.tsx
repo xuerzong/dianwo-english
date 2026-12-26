@@ -99,7 +99,7 @@ const CollectionDetailPage: React.FC = () => {
     try {
       const [nextCollection, nextContents] = await Promise.all([
         api.getCollection(collectionId),
-        contentsApi.list({ collection_id: collectionId }),
+        contentsApi.list({ collectionId: collectionId }),
       ])
       setCollection(nextCollection)
       setContents(nextContents)
@@ -150,8 +150,8 @@ const CollectionDetailPage: React.FC = () => {
     collection && collection.id === collectionId ? collection : routeCollection
   const headerCounts = loading
     ? {
-        sentences: headerCollection?.sentence_count ?? 0,
-        words: headerCollection?.word_count ?? 0,
+        sentences: headerCollection?.sentenceCount ?? 0,
+        words: headerCollection?.wordCount ?? 0,
       }
     : { sentences: sentenceCount, words: contents.length - sentenceCount }
 
@@ -272,7 +272,7 @@ const CollectionDetailPage: React.FC = () => {
     }
   }
 
-  const isSnapshot = headerCollection?.fork_mode === 'snapshot'
+  const isSnapshot = headerCollection?.forkMode === 'snapshot'
 
   const filters: Array<{ key: CardFilter; label: string }> = [
     { key: 'all', label: t('collections.all') },
@@ -461,7 +461,7 @@ const CollectionDetailPage: React.FC = () => {
         desktopExtra={
           <p className={s.Subtitle}>
             {t('collections.counts', headerCounts)}
-            {headerCollection.sync_enabled === false
+            {headerCollection.syncEnabled === false
               ? ` · ${t('collections.syncDisabled')}`
               : ''}
           </p>
@@ -559,7 +559,7 @@ const CollectionDetailPage: React.FC = () => {
                     <Download />
                     {exporting ? t('collections.exporting') : t('collections.export')}
                   </DropdownMenuItem>
-                  {headerCollection.sync_enabled === false && (
+                  {headerCollection.syncEnabled === false && (
                     <DropdownMenuItem
                       disabled={enablingSync}
                       onSelect={() => setSyncConfirmOpen(true)}
@@ -610,7 +610,7 @@ const CollectionDetailPage: React.FC = () => {
         open={syncConfirmOpen}
         title={t('collections.syncConfirmTitle')}
         description={
-          headerCollection.fork_mode === 'reference'
+          headerCollection.forkMode === 'reference'
             ? t('collections.syncConfirmReference', { name: headerCollection.name })
             : t('collections.syncConfirmCopy', {
                 name: headerCollection.name,

@@ -20,12 +20,12 @@ const DEFAULT_OPTIONS: WordGenerateOptions = {
   meaning: true,
   inflections: true,
   collocations: true,
-  collocation_examples: true,
-  collocation_limit: 5,
-  examples_per_collocation: 1,
+  collocationExamples: true,
+  collocationLimit: 5,
+  examplesPerCollocation: 1,
   examples: true,
-  example_limit: 3,
-  overwrite_examples: false,
+  exampleLimit: 3,
+  overwriteExamples: false,
 }
 
 const endpoint = (baseUrl: string): string => {
@@ -93,8 +93,8 @@ const chatCompletion = async (
   try {
     response = await invoke<LlmHttpResponse>('llm_chat_completion', {
       request: {
-        url: endpoint(config.base_url),
-        apiKey: config.api_key,
+        url: endpoint(config.baseUrl),
+        apiKey: config.apiKey,
         body,
         timeoutSecs,
       },
@@ -143,7 +143,7 @@ const parseTranslation = (content: string, chunkCount: number): SentenceTranslat
   })
   return {
     translation: translation.trim(),
-    chunk_translations: chunkTranslations,
+    chunkTranslations: chunkTranslations,
   }
 }
 
@@ -207,7 +207,7 @@ export const translateSentence = async (
 
 const phraseSystemPrompt = (options: WordGenerateOptions): string => {
   const exampleInstruction = options.examples
-    ? `examples 给出最多 ${options.example_limit} 个自然、实用的例句，` +
+    ? `examples 给出最多 ${options.exampleLimit} 个自然、实用的例句，` +
       '例句必须完整包含该短语，翻译简洁准确。'
     : 'examples 返回空数组。'
   const meaningInstruction = options.meaning ? '' : 'meaning 返回空字符串。'
@@ -235,12 +235,12 @@ const wordSystemPrompt = (options: WordGenerateOptions): string => {
     : '每个词性的 translation 仍需填写，但客户端可以选择不使用。'
   let senseInstruction: string
   if (options.collocations) {
-    const exampleInstruction = options.collocation_examples
-      ? `每个短语给出最多 ${options.examples_per_collocation} 个例句，` +
+    const exampleInstruction = options.collocationExamples
+      ? `每个短语给出最多 ${options.examplesPerCollocation} 个例句，` +
         '放在 examples 数组里，每项包含 sentence 和 translation。'
       : '每个短语的 examples 返回空数组。'
     senseInstruction =
-      `按词性拆分 senses；每个 sense 下给出最多 ${options.collocation_limit} 个最常用短语 phrases，` +
+      `按词性拆分 senses；每个 sense 下给出最多 ${options.collocationLimit} 个最常用短语 phrases，` +
       '每个短语必须包含 phrase 和中文 translation。' +
       exampleInstruction
   } else {
@@ -337,7 +337,7 @@ const parseWordDetails = (content: string, options: WordGenerateOptions): WordDe
         }
         seenPhrases.add(phrase.toLowerCase())
         const examples: WordExample[] = []
-        if (options.collocation_examples && Array.isArray(phraseRecord.examples)) {
+        if (options.collocationExamples && Array.isArray(phraseRecord.examples)) {
           for (const example of phraseRecord.examples) {
             if (!example || typeof example !== 'object' || Array.isArray(example)) {
               continue
@@ -352,7 +352,7 @@ const parseWordDetails = (content: string, options: WordGenerateOptions): WordDe
               sentence,
               translation: textValue(exampleRecord.translation, 300),
             })
-            if (examples.length >= options.examples_per_collocation) {
+            if (examples.length >= options.examplesPerCollocation) {
               break
             }
           }
@@ -362,7 +362,7 @@ const parseWordDetails = (content: string, options: WordGenerateOptions): WordDe
           translation: textValue(phraseRecord.translation, 1000) ?? '',
           examples,
         })
-        if (phrases.length >= options.collocation_limit) {
+        if (phrases.length >= options.collocationLimit) {
           break
         }
       }
@@ -406,7 +406,7 @@ const parsePhraseDetails = (content: string, options: WordGenerateOptions): Word
       sentence,
       translation: textValue(record.translation, 300),
     })
-    if (examples.length >= options.example_limit) {
+    if (examples.length >= options.exampleLimit) {
       break
     }
   }

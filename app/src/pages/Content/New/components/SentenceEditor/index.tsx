@@ -120,16 +120,16 @@ const SentenceEditorPage: React.FC = () => {
   const contentIndex = useMemo(
     () =>
       new Map<string, Content>(
-        (contentsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
+        (contentsQuery.data ?? []).map((item) => [item.textHash ?? textHash(item.text), item])
       ),
     [contentsQuery.data]
   )
 
   const llmConfig = useMemo(() => {
-    const base_url = settings.llmBaseUrl.trim()
-    const api_key = settings.llmApiKey.trim()
+    const baseUrl = settings.llmBaseUrl.trim()
+    const apiKey = settings.llmApiKey.trim()
     const model = settings.llmModel.trim()
-    return base_url && api_key && model ? { base_url, api_key, model } : null
+    return baseUrl && apiKey && model ? { baseUrl, apiKey, model } : null
   }, [settings.llmBaseUrl, settings.llmApiKey, settings.llmModel])
   const llmAvailable = llmConfig !== null
 
@@ -261,7 +261,7 @@ const SentenceEditorPage: React.FC = () => {
     },
     onSuccess: (result) => {
       setTranslation(result.translation)
-      setTranslatedChunks(result.chunk_translations)
+      setTranslatedChunks(result.chunkTranslations)
       setTranslateError(null)
     },
     onError: (error) => {
@@ -330,7 +330,7 @@ const SentenceEditorPage: React.FC = () => {
         !draft?.skipLlm &&
         llmAvailable &&
         (!nextPayload.translation ||
-          (needsChunkTranslation && nextPayload.chunk_translations == null))
+          (needsChunkTranslation && nextPayload.chunkTranslations == null))
       if (needsAutoTranslation) {
         const chunkTexts =
           nextPayload.chunks && nextPayload.chunks.length > 0
@@ -340,7 +340,7 @@ const SentenceEditorPage: React.FC = () => {
         nextPayload = {
           ...nextPayload,
           translation: nextPayload.translation || generated.translation,
-          chunk_translations: generated.chunk_translations,
+          chunkTranslations: generated.chunkTranslations,
         }
       }
 
@@ -427,9 +427,9 @@ const SentenceEditorPage: React.FC = () => {
     const payload: ContentPayload = {
       text: trimmed,
       translation: autoTranslate ? null : chineseTrimmed || null,
-      collection_ids: collectionIds,
+      collectionIds: collectionIds,
       chunks: manualParts && manualParts.length > 0 ? manualParts : null,
-      chunk_translations: draft?.skipLlm ? null : translatedChunks,
+      chunkTranslations: draft?.skipLlm ? null : translatedChunks,
     }
     const needsChunkTranslation =
       !draft?.skipLlm &&
@@ -844,7 +844,7 @@ const SentenceEditorPage: React.FC = () => {
                           return (
                             <LabeledPill
                               key={chunk.index}
-                              label={chunk.role_label}
+                              label={chunk.roleLabel}
                               variant="outline"
                               size="sm"
                             >

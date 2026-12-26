@@ -58,7 +58,7 @@ const normalizeCollocation = (collocation: WordCollocation): WordCollocation => 
     collocation.examples?.length > 0
       ? collocation.examples
       : collocation.example
-        ? [{ sentence: collocation.example, translation: collocation.example_translation }]
+        ? [{ sentence: collocation.example, translation: collocation.exampleTranslation }]
         : [],
 })
 
@@ -136,12 +136,12 @@ const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
   meaning: true,
   inflections: true,
   collocations: true,
-  collocation_examples: true,
-  collocation_limit: 5,
-  examples_per_collocation: 1,
+  collocationExamples: true,
+  collocationLimit: 5,
+  examplesPerCollocation: 1,
   examples: true,
-  example_limit: 3,
-  overwrite_examples: false,
+  exampleLimit: 3,
+  overwriteExamples: false,
 }
 
 const optionsForScope = (
@@ -277,10 +277,10 @@ const WordEditorPage: React.FC = () => {
   }
 
   const llm = useMemo<SentenceLLMConfig | null>(() => {
-    const base_url = settings.llmBaseUrl.trim()
-    const api_key = settings.llmApiKey.trim()
+    const baseUrl = settings.llmBaseUrl.trim()
+    const apiKey = settings.llmApiKey.trim()
     const model = settings.llmModel.trim()
-    return base_url && api_key && model ? { base_url, api_key, model } : null
+    return baseUrl && apiKey && model ? { baseUrl, apiKey, model } : null
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
   const llmAvailable = llm !== null
 
@@ -360,7 +360,7 @@ const WordEditorPage: React.FC = () => {
           setCollocations((previous) => {
             const next = previous.map((collocation) => ({
               ...collocation,
-              examples: options.overwrite_examples ? [] : collocation.examples,
+              examples: options.overwriteExamples ? [] : collocation.examples,
             }))
             for (const item of generated) {
               const existing = next.find(
@@ -385,7 +385,7 @@ const WordEditorPage: React.FC = () => {
         }
         if (options.examples) {
           setExamples((previous) =>
-            mergeExamples(previous, details.examples ?? [], options.overwrite_examples)
+            mergeExamples(previous, details.examples ?? [], options.overwriteExamples)
           )
         }
       }
@@ -435,7 +435,7 @@ const WordEditorPage: React.FC = () => {
         inflections: WordInflection[]
         collocations: WordCollocation[]
         examples: WordExample[]
-        collection_ids: string[]
+        collectionIds: string[]
       }
     }) => {
       if (isEditing) {
@@ -446,7 +446,7 @@ const WordEditorPage: React.FC = () => {
           inflections: payload.inflections,
           collocations: payload.collocations,
           examples: payload.examples,
-          collection_ids: payload.collection_ids,
+          collectionIds: payload.collectionIds,
         })
         return updated.id
       }
@@ -459,7 +459,7 @@ const WordEditorPage: React.FC = () => {
         inflections: payload.inflections,
         collocations: payload.collocations,
         examples: payload.examples,
-        collection_ids: payload.collection_ids,
+        collectionIds: payload.collectionIds,
       })
       return created.id
     },
@@ -516,7 +516,7 @@ const WordEditorPage: React.FC = () => {
           phrase: item.phrase.trim(),
           meaning: item.meaning?.trim() || null,
           example: firstExample?.sentence ?? null,
-          example_translation: firstExample?.translation ?? null,
+          exampleTranslation: firstExample?.translation ?? null,
           examples: itemExamples,
         }
       })
@@ -556,7 +556,7 @@ const WordEditorPage: React.FC = () => {
         inflections: cleanedInflections,
         collocations: cleanedCollocations,
         examples: cleanedExamples,
-        collection_ids: collectionIds,
+        collectionIds: collectionIds,
       },
     })
   }
@@ -617,7 +617,7 @@ const WordEditorPage: React.FC = () => {
           phrase: value.phrase,
           meaning: value.meaning,
           example: null,
-          example_translation: null,
+          exampleTranslation: null,
           examples: [],
         },
       ])

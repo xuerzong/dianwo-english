@@ -70,7 +70,7 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
     return [
       {
         sentence: collocation.example,
-        translation: collocation.example_translation,
+        translation: collocation.exampleTranslation,
       },
     ]
   }
@@ -83,7 +83,7 @@ const phraseToCollocation = (phrase: WordPhrase): WordCollocation => {
     phrase: phrase.phrase,
     meaning: phrase.translation,
     example: first?.sentence ?? null,
-    example_translation: first?.translation ?? null,
+    exampleTranslation: first?.translation ?? null,
     examples: phrase.examples,
   }
 }
@@ -136,10 +136,10 @@ const ContentDetailPage: React.FC = () => {
     due: null,
     reps: 0,
     lapses: 0,
-    last_review: null,
+    lastReview: null,
   }
   const phonetic = contentMeta?.phonetic ?? null
-  const generatedAt = contentMeta?.generated_at ?? null
+  const generatedAt = contentMeta?.generatedAt ?? null
   const inflections = contentMeta?.inflections ?? []
   const senses = contentMeta?.senses ?? []
   const activeSenseIndex = Math.min(senseIndex, Math.max(senses.length - 1, 0))
@@ -152,7 +152,7 @@ const ContentDetailPage: React.FC = () => {
   const contentIndex = useMemo(
     () =>
       new Map<string, Content>(
-        (contentsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
+        (contentsQuery.data ?? []).map((item) => [item.textHash ?? textHash(item.text), item])
       ),
     [contentsQuery.data]
   )
@@ -406,12 +406,12 @@ const ContentDetailPage: React.FC = () => {
             <span className={s.StatLabel}>{t('words.lapses')}</span>
           </div>
           <div className={s.Stat}>
-            <strong className={s.StatValue}>{content.practice_count}</strong>
+            <strong className={s.StatValue}>{content.practiceCount}</strong>
             <span className={s.StatLabel}>{t('sentences.practiceCount')}</span>
           </div>
-          {content.best_accuracy !== null && (
+          {content.bestAccuracy !== null && (
             <div className={s.Stat}>
-              <strong className={s.StatValue}>{formatPercent(content.best_accuracy)}</strong>
+              <strong className={s.StatValue}>{formatPercent(content.bestAccuracy)}</strong>
               <span className={s.StatLabel}>{t('sentences.bestAccuracy')}</span>
             </div>
           )}
@@ -420,9 +420,9 @@ const ContentDetailPage: React.FC = () => {
           {card.due && (
             <span className={s.FactDue}>{t('words.dueAt', { value: formatDate(card.due) })}</span>
           )}
-          {content.last_practiced_at && (
+          {content.lastPracticedAt && (
             <span>
-              {t('sentences.lastPracticedAt')} {formatDate(content.last_practiced_at)}
+              {t('sentences.lastPracticedAt')} {formatDate(content.lastPracticedAt)}
             </span>
           )}
           {headerCollections.map((collection) => (
@@ -605,11 +605,11 @@ const ContentDetailPage: React.FC = () => {
               <div className={s.Reviews}>
                 {(parsed?.reviews ?? []).map((review) => (
                   <span
-                    key={`${review.reviewed_at}-${review.rating}`}
+                    key={`${review.reviewedAt}-${review.rating}`}
                     className={s.Review}
                     data-rating={review.rating}
                   >
-                    {ratingLabel(review.rating, t)} · {formatDate(review.reviewed_at)}
+                    {ratingLabel(review.rating, t)} · {formatDate(review.reviewedAt)}
                   </span>
                 ))}
               </div>
@@ -654,7 +654,7 @@ const ContentDetailPage: React.FC = () => {
                     )
                   }
                   return (
-                    <LabeledPill key={chunk.index} label={chunk.role_label}>
+                    <LabeledPill key={chunk.index} label={chunk.roleLabel}>
                       {chunkContent}
                     </LabeledPill>
                   )

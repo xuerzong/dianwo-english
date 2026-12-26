@@ -23,7 +23,7 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
     return [
       {
         sentence: collocation.example,
-        translation: collocation.example_translation,
+        translation: collocation.exampleTranslation,
       },
     ]
   }
@@ -56,7 +56,7 @@ const ReviewPage: React.FC = () => {
     setReviewed(0)
     setRevealed(false)
     try {
-      setItems(await contentsApi.queue({ collection_id: collectionId, limit }))
+      setItems(await contentsApi.queue({ collectionId: collectionId, limit }))
       setError(null)
     } catch (nextError) {
       setError(
@@ -320,7 +320,7 @@ const ReviewPage: React.FC = () => {
                     <div className={s.Chunks}>
                       {chunks.map((chunk) => (
                         <span key={chunk.index} className={s.Chunk}>
-                          <small>{chunk.role_label}</small>
+                          <small>{chunk.roleLabel}</small>
                           {chunk.text}
                         </span>
                       ))}

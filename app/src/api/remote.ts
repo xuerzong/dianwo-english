@@ -1,3 +1,4 @@
+import { deepCamelKeys } from 'string-ts'
 import type { AuthAccessToken, AuthSession, AuthUser } from '@/types'
 import { translate } from '@/services/i18n'
 import { ApiError } from './error'
@@ -317,10 +318,10 @@ export const remoteRequest = async <T>(
             : translate('error.http', { status: response.status })
         throw new ApiError(message, response.status, String(envelope.code))
       }
-      return envelope.data as T
+      return deepCamelKeys(envelope.data) as T
     }
   }
-  return data as T
+  return deepCamelKeys(data) as T
 }
 
 const buildBetterAuthUrl = (path: string): string => {
@@ -368,7 +369,7 @@ const requestBetterAuth = async <T>(
     return undefined as T
   }
   try {
-    return JSON.parse(text) as T
+    return deepCamelKeys(JSON.parse(text)) as T
   } catch {
     throw new ApiError(translate('error.remoteFormat'), response.status)
   }

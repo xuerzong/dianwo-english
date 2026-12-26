@@ -18,9 +18,9 @@ export interface Chunk {
   text: string
   translation: string | null
   role: string
-  role_label: string
-  start_char: number | null
-  end_char: number | null
+  roleLabel: string
+  startChar: number | null
+  endChar: number | null
 }
 
 export type UnitKind = 'chunk' | 'cumulative' | 'full'
@@ -29,54 +29,54 @@ export interface Unit {
   index: number
   text: string
   kind: UnitKind
-  sentence_index: number
-  chunk_indexes: number[]
+  sentenceIndex: number
+  chunkIndexes: number[]
 }
 
 export interface Collection {
   id: string
   name: string
   color: string
-  source_collection_id?: string
-  source_revision?: number
-  fork_mode?: 'copy' | 'snapshot' | 'reference'
-  sync_enabled?: boolean
-  sentence_count: number
-  word_count: number
-  created_at: string
-  updated_at: string
+  sourceCollectionId?: string
+  sourceRevision?: number
+  forkMode?: 'copy' | 'snapshot' | 'reference'
+  syncEnabled?: boolean
+  sentenceCount: number
+  wordCount: number
+  createdAt: string
+  updatedAt: string
 }
 
 export interface ChunkResponse {
   text: string
   chunks: Chunk[]
   units: Unit[]
-  sentence_count: number
+  sentenceCount: number
 }
 
 export interface SpacyStatus {
   available: boolean
   loaded: boolean
   language: string
-  model_dir: string
+  modelDir: string
 }
 
 export interface KokoroStatus {
   available: boolean
   loaded: boolean
-  model_path: string
-  voices_path: string
-  model_size: number
-  voices_size: number
+  modelPath: string
+  voicesPath: string
+  modelSize: number
+  voicesSize: number
   precision: string
   voices: string[]
-  default_voice: string
-  default_speed: number
+  defaultVoice: string
+  defaultSpeed: number
 }
 
 export interface ModelStatus {
-  data_dir: string
-  model_dir: string
+  dataDir: string
+  modelDir: string
   spacy: SpacyStatus
   kokoro: KokoroStatus
 }
@@ -89,24 +89,24 @@ export interface DownloadStatus {
   total: number | null
   percent: number | null
   error: string | null
-  started_at: string | null
-  finished_at: string | null
+  startedAt: string | null
+  finishedAt: string | null
 }
 
 export interface VoicesResponse {
   voices: string[]
-  default_voice: string
-  default_speed: number
+  defaultVoice: string
+  defaultSpeed: number
 }
 
 export interface HealthResponse {
   status: string
   version: string
   backend: string
-  spacy_available: boolean
-  spacy_loaded: boolean
-  tts_available: boolean
-  tts_loaded: boolean
+  spacyAvailable: boolean
+  spacyLoaded: boolean
+  ttsAvailable: boolean
+  ttsLoaded: boolean
 }
 
 export interface BackendInfo {
@@ -186,8 +186,8 @@ export interface AppSettings {
 }
 
 export interface SentenceLLMConfig {
-  base_url: string
-  api_key: string
+  baseUrl: string
+  apiKey: string
   model: string
 }
 
@@ -196,9 +196,9 @@ export type ContentKind = 'word' | 'phrase' | 'sentence'
 export interface ContentPayload {
   text: string
   translation?: string | null
-  collection_ids?: string[] | null
+  collectionIds?: string[] | null
   chunks?: string[] | null
-  chunk_translations?: Array<string | null> | null
+  chunkTranslations?: Array<string | null> | null
   phonetic?: string | null
   upos?: string | string[] | null
   senses?: WordSense[] | null
@@ -214,12 +214,12 @@ export interface CreateContentPayload extends ContentPayload {
 
 export interface SentenceTranslation {
   translation: string
-  chunk_translations: Array<string | null>
+  chunkTranslations: Array<string | null>
 }
 
 export interface PracticePayload {
   accuracy?: number
-  duration_seconds?: number
+  durationSeconds?: number
 }
 
 export type WordState = 'unadded' | 'learning' | 'review' | 'relearning'
@@ -234,7 +234,7 @@ export interface WordCollocation {
   phrase: string
   meaning: string | null
   example: string | null
-  example_translation: string | null
+  exampleTranslation: string | null
   examples: WordExample[]
 }
 
@@ -260,12 +260,12 @@ export interface WordGenerateOptions {
   meaning: boolean
   inflections: boolean
   collocations: boolean
-  collocation_examples: boolean
-  collocation_limit: number
-  examples_per_collocation: number
+  collocationExamples: boolean
+  collocationLimit: number
+  examplesPerCollocation: number
   examples: boolean
-  example_limit: number
-  overwrite_examples: boolean
+  exampleLimit: number
+  overwriteExamples: boolean
 }
 
 export interface WordDetails {
@@ -282,7 +282,7 @@ export interface ContentMeta {
   phonetic?: string | null
   upos?: string | string[] | null
   senses?: WordSense[]
-  generated_at?: string | null
+  generatedAt?: string | null
   inflections?: WordInflection[]
   collocations?: WordCollocation[]
   examples?: WordExample[]
@@ -292,7 +292,7 @@ export interface ContentMeta {
 
 export interface ContentReview {
   rating: number
-  reviewed_at: string
+  reviewedAt: string
 }
 
 export interface ContentCollection {
@@ -306,7 +306,7 @@ export interface ContentCard {
   due: string
   reps: number
   lapses: number
-  last_review: string | null
+  lastReview: string | null
 }
 
 export interface Content {
@@ -315,15 +315,15 @@ export interface Content {
   collections: ContentCollection[]
   text: string
   lemma: string | null
-  text_hash: string | null
+  textHash: string | null
   translation: string | null
-  practice_count: number
-  last_practiced_at: string | null
-  best_accuracy: number | null
+  practiceCount: number
+  lastPracticedAt: string | null
+  bestAccuracy: number | null
   meta: ContentMeta
   card: ContentCard | null
-  created_at: string
-  updated_at: string
+  createdAt: string
+  updatedAt: string
   reviews?: ContentReview[]
 }
 
@@ -344,11 +344,11 @@ export interface DashboardStats {
   words: number
   sentences: number
   collections: number
-  due_words: number
-  due_sentences: number
-  new_words: number
-  new_sentences: number
-  reviews_today: number
+  dueWords: number
+  dueSentences: number
+  newWords: number
+  newSentences: number
+  reviewsToday: number
   activity: ActivityDay[]
 }
 

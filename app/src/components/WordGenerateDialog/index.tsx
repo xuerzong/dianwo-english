@@ -141,8 +141,8 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
                 {draft.collocations && (
                   <Checkbox
                     className={s.Toggle}
-                    checked={draft.collocation_examples}
-                    onCheckedChange={(checked) => update({ collocation_examples: checked })}
+                    checked={draft.collocationExamples}
+                    onCheckedChange={(checked) => update({ collocationExamples: checked })}
                   >
                     {t('words.optCollocationExamples')}
                   </Checkbox>
@@ -152,31 +152,31 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
                 <div className={s.OptionNumber}>
                   <span>{t('words.collocationLimit')}</span>
                   <NumberInput
-                    value={draft.collocation_limit}
+                    value={draft.collocationLimit}
                     min={1}
                     max={10}
                     ariaLabel={t('words.collocationLimit')}
-                    onChange={(value) => update({ collocation_limit: value })}
+                    onChange={(value) => update({ collocationLimit: value })}
                   />
                 </div>
               )}
-              {draft.collocations && draft.collocation_examples && (
+              {draft.collocations && draft.collocationExamples && (
                 <div className={s.OptionNumber}>
                   <span>{t('words.examplesPerCollocation')}</span>
                   <NumberInput
-                    value={draft.examples_per_collocation}
+                    value={draft.examplesPerCollocation}
                     min={1}
                     max={3}
                     ariaLabel={t('words.examplesPerCollocation')}
-                    onChange={(value) => update({ examples_per_collocation: value })}
+                    onChange={(value) => update({ examplesPerCollocation: value })}
                   />
                 </div>
               )}
-              {draft.collocations && draft.collocation_examples && (
+              {draft.collocations && draft.collocationExamples && (
                 <Checkbox
                   className={s.Toggle}
-                  checked={draft.overwrite_examples}
-                  onCheckedChange={(checked) => update({ overwrite_examples: checked })}
+                  checked={draft.overwriteExamples}
+                  onCheckedChange={(checked) => update({ overwriteExamples: checked })}
                 >
                   {t('words.overwriteExamples')}
                 </Checkbox>
@@ -200,19 +200,19 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
                 <div className={s.OptionNumber}>
                   <span>{t('words.exampleLimit')}</span>
                   <NumberInput
-                    value={draft.example_limit}
+                    value={draft.exampleLimit}
                     min={1}
                     max={6}
                     ariaLabel={t('words.exampleLimit')}
-                    onChange={(value) => update({ example_limit: value })}
+                    onChange={(value) => update({ exampleLimit: value })}
                   />
                 </div>
               )}
               {draft.examples && (
                 <Checkbox
                   className={s.Toggle}
-                  checked={draft.overwrite_examples}
-                  onCheckedChange={(checked) => update({ overwrite_examples: checked })}
+                  checked={draft.overwriteExamples}
+                  onCheckedChange={(checked) => update({ overwriteExamples: checked })}
                 >
                   {t('words.overwriteExamples')}
                 </Checkbox>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
+import { deepCamelKeys } from 'string-ts'
 import { listen } from '@tauri-apps/api/event'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import {
@@ -162,7 +163,8 @@ export const useBackend = () => {
     queryKey: ['backend-health'],
     queryFn: async () => {
       try {
-        return await invoke<HealthResponse>('health')
+        const response = await invoke<HealthResponse>('health')
+        return deepCamelKeys(response) as HealthResponse
       } catch (error) {
         if (error && typeof error === 'object') {
           throw new ApiError(translate('error.network'))

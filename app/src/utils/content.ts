@@ -16,7 +16,7 @@ export interface ParsedContentCard {
   due: string | null
   reps: number
   lapses: number
-  last_review: string | null
+  lastReview: string | null
 }
 
 export interface ParsedContentMeta {
@@ -24,7 +24,7 @@ export interface ParsedContentMeta {
   phonetic: string | null
   upos: string[] | null
   senses: WordSense[]
-  generated_at: string | null
+  generatedAt: string | null
   inflections: WordInflection[]
   collocations: WordCollocation[]
   examples: WordExample[]
@@ -180,7 +180,7 @@ export const parseContent = (content: Content): ParsedContent => {
       phonetic: content.meta.phonetic ?? null,
       upos: parseUpos(content.meta.upos),
       senses: parseWordSenses(content.meta.senses),
-      generated_at: content.meta.generated_at ?? null,
+      generatedAt: content.meta.generatedAt ?? null,
       inflections: content.meta.inflections ?? [],
       collocations: content.meta.collocations ?? [],
       examples: content.meta.examples ?? [],
@@ -193,14 +193,14 @@ export const parseContent = (content: Content): ParsedContent => {
           due: content.card.due,
           reps: content.card.reps,
           lapses: content.card.lapses,
-          last_review: content.card.last_review,
+          lastReview: content.card.lastReview,
         }
       : {
           state: 'unadded',
           due: null,
           reps: 0,
           lapses: 0,
-          last_review: null,
+          lastReview: null,
         },
     reviews: content.reviews ?? [],
   }

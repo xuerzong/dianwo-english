@@ -41,7 +41,7 @@ const normalizeCollocation = (collocation: WordCollocation): WordCollocation => 
     collocation.examples?.length > 0
       ? collocation.examples
       : collocation.example
-        ? [{ sentence: collocation.example, translation: collocation.example_translation }]
+        ? [{ sentence: collocation.example, translation: collocation.exampleTranslation }]
         : [],
 })
 
@@ -69,7 +69,7 @@ const cleanCollocations = (items: WordCollocation[]): WordCollocation[] => {
         phrase: item.phrase.trim(),
         meaning: item.meaning?.trim() || null,
         example: firstExample?.sentence ?? null,
-        example_translation: firstExample?.translation ?? null,
+        exampleTranslation: firstExample?.translation ?? null,
         examples: itemExamples,
       }
     })
@@ -145,10 +145,10 @@ const WordCreatePage: React.FC = () => {
   const collections = collectionsQuery.data ?? []
 
   const llm = useMemo<SentenceLLMConfig | null>(() => {
-    const base_url = settings.llmBaseUrl.trim()
-    const api_key = settings.llmApiKey.trim()
+    const baseUrl = settings.llmBaseUrl.trim()
+    const apiKey = settings.llmApiKey.trim()
     const model = settings.llmModel.trim()
-    return base_url && api_key && model ? { base_url, api_key, model } : null
+    return baseUrl && apiKey && model ? { baseUrl, apiKey, model } : null
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
   const llmAvailable = llm !== null
 
@@ -293,7 +293,7 @@ const WordCreatePage: React.FC = () => {
         inflections: payload.inflections,
         collocations: payload.collocations,
         examples: payload.examples,
-        collection_ids: collectionIds,
+        collectionIds: collectionIds,
       })
       return created.id
     },

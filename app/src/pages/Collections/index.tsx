@@ -12,7 +12,7 @@ import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import s from './index.module.less'
 
-type CollectionSort = 'name' | 'created_at' | 'updated_at'
+type CollectionSort = 'name' | 'createdAt' | 'updatedAt'
 
 const CollectionsPage: React.FC = () => {
   const t = useTranslate()
@@ -52,10 +52,10 @@ const CollectionsPage: React.FC = () => {
       a.name.localeCompare(b.name, 'zh-CN', { sensitivity: 'base' })
     if (sortBy === 'name') {
       items.sort(compareName)
-    } else if (sortBy === 'created_at') {
-      items.sort((a, b) => b.created_at.localeCompare(a.created_at) || compareName(a, b))
+    } else if (sortBy === 'createdAt') {
+      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || compareName(a, b))
     } else {
-      items.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || compareName(a, b))
+      items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || compareName(a, b))
     }
     return items
   }, [collections, sortBy])
@@ -107,8 +107,8 @@ const CollectionsPage: React.FC = () => {
               onChange={(event) => setSortBy(event.target.value as CollectionSort)}
             >
               <option value="name">{t('collections.sortName')}</option>
-              <option value="created_at">{t('collections.sortCreatedAt')}</option>
-              <option value="updated_at">{t('collections.sortUpdatedAt')}</option>
+              <option value="createdAt">{t('collections.sortCreatedAt')}</option>
+              <option value="updatedAt">{t('collections.sortUpdatedAt')}</option>
             </Select>
           </div>
         )}
