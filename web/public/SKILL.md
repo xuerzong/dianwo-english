@@ -1,15 +1,15 @@
 ---
 name: dianwo-english-mcp
-description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和句子学习内容。包含鉴权、工具调用流程、数据质量规范与完整示例。
+description: 使用 Dianwo 英语 MCP（远程 HTTP 或桌面端 stdio）创建详细、准确的单词、短语和句子学习内容。包含鉴权、工具调用流程、数据质量规范与完整示例。
 ---
 
 # Dianwo 英语 MCP Skill
 
-本 Skill 说明如何通过 Dianwo 英语的 MCP 服务，为当前用户创建**详细、准确、适合英语学习**的单词、短语和句子数据。
+本 Skill 说明如何通过 Dianwo 英语的 MCP 服务，为当前用户创建**详细、准确、适合英语学习**的单词、短语和句子数据。支持远程 HTTP MCP 与桌面端本地 stdio MCP 两种方式。
 
 ## 1. 服务地址与鉴权
 
-### MCP 地址
+### 远程 MCP 地址
 
 - 生产环境：`https://api.dianwo.cc/v1/mcp`
 - 本地开发：`http://localhost:9898/mcp` 或 `http://localhost:9898/api/v1/mcp`
@@ -58,6 +58,43 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 
 > 不要把 `accessToken` 或 `SUPER_TOKEN` 写入公开代码仓库或分享给他人。
 
+### 桌面端本地 MCP（stdio）
+
+桌面端应用内置基于 stdio 的 MCP 服务，不需要启动本地 HTTP 服务器，也不需要账号或 Access Token，直接读写本机 SQLite 数据库。在桌面应用「设置 → 模型 → 本地 MCP」中可以直接复制当前平台对应的配置。
+
+macOS 示例（路径以应用实际安装位置为准）：
+
+```json
+{
+  "mcpServers": {
+    "dianwo": {
+      "command": "/Applications/Dianwo.app/Contents/MacOS/Dianwo",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Windows 示例：
+
+```json
+{
+  "mcpServers": {
+    "dianwo": {
+      "command": "C:\\Users\\<用户名>\\AppData\\Local\\Dianwo\\Dianwo.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+两种方式的选择：
+
+- 操作云端账号数据、公共集合，或使用 `SUPER_TOKEN`：使用远程 HTTP MCP。
+- 离线操作本机数据：使用桌面端 stdio MCP。
+
+> 桌面端 MCP 只读写本地数据库。用户登录后应用切换到云端数据时，本地 MCP 导入的内容仍保存在本地，不会自动出现在云端。
+
 ## 2. 可用工具
 
 | 工具                | 作用                                                                                     |
@@ -72,6 +109,8 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 | `create_sentence`   | 创建句子，支持翻译、分块 `chunks` 与练习单元 `units`；`SUPER_TOKEN` 创建公共句子         |
 
 普通用户使用 MCP 时若没有合集，可在应用中创建合集，再通过 `list_collections` 获取集合 ID 或名称；使用 `SUPER_TOKEN` 时可直接调用 `create_collection` 创建公共合集。
+
+桌面端 stdio MCP 使用同一套工具与参数：不需要鉴权，直接读写本地集合和内容；本地模式没有公共集合概念，`list_public_collections` 与 `list_public_contents` 会直接读取本地集合和内容，`create_collection` 创建的是本地集合。
 
 ## 3. 标准工作流程
 
@@ -356,6 +395,13 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 ```
 
 ## 6. 直接通过 MCP JSON-RPC 调用
+
+### 调试桌面端 stdio MCP
+
+```bash
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  | "/Applications/Dianwo.app/Contents/MacOS/Dianwo" mcp
+```
 
 ### 使用超级令牌创建公共集合
 
