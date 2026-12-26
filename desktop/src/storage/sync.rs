@@ -533,6 +533,68 @@ fn is_reference_collection(connection: &Connection, uid: &str) -> Result<bool, S
     Ok(fork_mode.as_deref() == Some("snapshot"))
 }
 
+fn collection_sync_enabled(connection: &Connection, uid: &str) -> Result<bool, StorageError> {
+    let value: Option<i64> = connection
+        .query_row(
+            "SELECT sync_enabled FROM collections WHERE uid = ?",
+            [uid],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(value.map(|value| value != 0).unwrap_or(true))
+}
+
+pub(super) fn collections_allow_sync(
+    connection: &Connection,
+    collection_ids: &[i64],
+) -> Result<bool, StorageError> {
+    if collection_ids.is_empty() {
+        return Ok(true);
+    }
+    for collection_id in collection_ids {
+        let enabled: Option<i64> = connection
+            .query_row(
+                "SELECT sync_enabled FROM collections WHERE id = ?",
+                [collection_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if enabled.unwrap_or(1) != 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub(super) fn content_sync_allowed(
+    connection: &Connection,
+    content_id: i64,
+) -> Result<bool, StorageError> {
+    let collection_ids: Vec<i64> = {
+        let mut statement = connection.prepare(
+            "SELECT collection_id FROM collection_contents WHERE content_id = ?",
+        )?;
+        statement
+            .query_map([content_id], |row| row.get(0))?
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    collections_allow_sync(connection, &collection_ids)
+}
+
+fn content_sync_enabled(connection: &Connection, uid: &str) -> Result<bool, StorageError> {
+    let content_id: Option<i64> = connection
+        .query_row(
+            "SELECT id FROM contents WHERE uid = ?",
+            [uid],
+            |row| row.get(0),
+        )
+        .optional()?;
+    match content_id {
+        Some(content_id) => content_sync_allowed(connection, content_id),
+        None => Ok(true),
+    }
+}
+
 fn is_reference_content(connection: &Connection, uid: &str) -> Result<bool, StorageError> {
     let is_reference: i64 = connection.query_row(
         "SELECT (
@@ -1163,7 +1225,15 @@ impl Storage {
             if entity_type == "collection" && is_reference_collection(&connection, &entity_uid)? {
                 continue;
             }
+            if entity_type == "collection" && !collection_sync_enabled(&connection, &entity_uid)? {
+                continue;
+            }
             if entity_type == "content" && is_reference_content(&connection, &entity_uid)? {
+                continue;
+            }
+            if matches!(entity_type.as_str(), "content" | "progress" | "review")
+                && !content_sync_enabled(&connection, &entity_uid)?
+            {
                 continue;
             }
             if let Some(payload) =
@@ -1222,7 +1292,7 @@ impl Storage {
         let connection = self.connect()?;
         let mut statement = connection.prepare(
             "SELECT source_collection_id, MIN(source_revision) \
-             FROM collections WHERE source_collection_id <> '' \
+             FROM collections WHERE source_collection_id <> '' AND sync_enabled <> 0 \
              GROUP BY source_collection_id ORDER BY source_collection_id ASC",
         )?;
         let rows = statement.query_map([], |row| {
@@ -1241,6 +1311,7 @@ impl Storage {
             let mut statement = connection.prepare(
                 "SELECT id, uid FROM collections \
                  WHERE fork_mode = 'reference' AND source_collection_id <> '' \
+                   AND sync_enabled <> 0 \
                  ORDER BY id ASC",
             )?;
             statement
@@ -1562,6 +1633,7 @@ mod tests {
                 revision: 1,
                 name: "Deck".to_string(),
                 color: "#3d8bff".to_string(),
+                local_origin: false,
                 contents: vec![CollectionImportContent {
                     uid: "ct_old".to_string(),
                     kind: ContentKind::Word,
@@ -1573,9 +1645,24 @@ mod tests {
             .expect("import");
         assert_eq!(imported.word_count, 1);
         assert_eq!(imported.fork_mode, "reference");
+        assert!(!imported.sync_enabled);
+        let before_enable = storage.export_sync().expect("export before enable");
+        assert!(before_enable.changes.collections.is_empty());
+        assert!(before_enable.changes.contents.is_empty());
+        assert!(storage.list_sync_references().expect("refs").is_empty());
+
+        let enabled = storage
+            .enable_collection_sync(imported.id)
+            .expect("enable")
+            .expect("collection");
+        assert!(enabled.sync_enabled);
         let imported_export = storage.export_sync().expect("export import");
         assert_eq!(imported_export.changes.collections.len(), 1);
         assert!(imported_export.changes.contents.is_empty());
+        let references = storage.list_sync_references().expect("references");
+        assert_eq!(references.len(), 1);
+        assert_eq!(references[0].collection_id, "dcol_remote");
+        assert_eq!(references[0].revision, 1);
 
         let response = SyncResponse {
             cursor: 7,

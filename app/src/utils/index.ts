@@ -139,6 +139,15 @@ export const formatDate = (value: string | null | undefined): string => {
   return date.format('M/D HH:mm')
 }
 
+export const toDpkgFileName = (name: string): string => {
+  const cleaned = name
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+    .trim()
+    .replace(/\.+$/g, '')
+  const base = cleaned || 'collection'
+  return base.toLowerCase().endsWith('.dpkg') ? base : `${base}.dpkg`
+}
+
 export const unitKindLabel = (kind: string): string => {
   const key = `practice.kind.${kind}`
   return hasMessage(key) ? translate(key as MessageKey) : kind

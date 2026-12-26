@@ -30,11 +30,7 @@ fn collection_name_candidate(base: &str, index: usize) -> String {
     if index == 0 {
         return base.to_string();
     }
-    let suffix = if index == 1 {
-        "（导入）".to_string()
-    } else {
-        format!("（导入 {index}）")
-    };
+    let suffix = format!("({index})");
     let max_prefix = 50usize.saturating_sub(suffix.chars().count());
     format!("{}{}", truncate_chars(base, max_prefix), suffix)
 }
@@ -81,22 +77,31 @@ impl Storage {
         let name = resolve_unique_name(&transaction, &input.name, collection_name_candidate)?;
         let now = now_iso();
         let collection_uid = Uuid::new_v4().to_string();
+        let (source_collection_id, source_revision, fork_mode) = if input.local_origin {
+            (String::new(), 0, "copy")
+        } else {
+            (
+                input.collection_id.clone(),
+                input.revision,
+                "reference",
+            )
+        };
         transaction.execute(
             "INSERT INTO collections \
-             (uid, name, color, source_collection_id, source_revision, fork_mode, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, 'reference', ?, ?)",
+             (uid, name, color, source_collection_id, source_revision, fork_mode, sync_enabled, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
             params![
                 &collection_uid,
                 &name,
                 &input.color,
-                &input.collection_id,
-                input.revision,
+                &source_collection_id,
+                source_revision,
+                fork_mode,
                 &now,
                 &now,
             ],
         )?;
         let collection_id = transaction.last_insert_rowid();
-        enqueue_outbox(&transaction, "collection", &collection_uid, &now)?;
 
         for content in &input.contents {
             let display = content.text.trim();
@@ -139,12 +144,14 @@ impl Storage {
                  VALUES (?, ?, ?, 0, ?)",
                 params![collection_id, content_id, &hash, &now],
             )?;
-            transaction.execute(
-                "INSERT INTO reference_baselines \
-                 (collection_id, local_content_uid, source_content_uid, baseline_hash) \
-                 VALUES (?, ?, ?, ?)",
-                params![collection_id, &local_uid, &content.uid, &baseline_hash],
-            )?;
+            if !input.local_origin {
+                transaction.execute(
+                    "INSERT INTO reference_baselines \
+                     (collection_id, local_content_uid, source_content_uid, baseline_hash) \
+                     VALUES (?, ?, ?, ?)",
+                    params![collection_id, &local_uid, &content.uid, &baseline_hash],
+                )?;
+            }
         }
 
         transaction.commit()?;
@@ -316,15 +323,36 @@ mod tests {
         assert_eq!(first.fork_mode, "reference");
         assert_eq!(first.source_collection_id, "dcol_test");
         assert_eq!(first.source_revision, 12);
+        assert!(!first.sync_enabled);
 
         let second = storage.import_collection(&package).expect("import again");
-        assert_eq!(second.name, "雅思词汇（导入）");
+        assert_eq!(second.name, "雅思词汇(1)");
+        assert!(!second.sync_enabled);
+
+        let third = storage.import_collection(&package).expect("import third time");
+        assert_eq!(third.name, "雅思词汇(2)");
+        assert!(!third.sync_enabled);
 
         let renamed = storage
             .update_collection(first.id, "我的雅思词汇", None)
             .expect("editable imported collection")
             .expect("updated collection");
         assert_eq!(renamed.name, "我的雅思词汇");
+
+        let before_enable = storage.export_sync().expect("export before enable");
+        assert!(before_enable.changes.collections.is_empty());
+        assert!(before_enable.changes.contents.is_empty());
+        assert!(storage.list_sync_references().expect("refs").is_empty());
+        assert!(storage.list_reference_forks().expect("forks").is_empty());
+
+        storage
+            .enable_collection_sync(first.id)
+            .expect("enable first")
+            .expect("collection");
+        storage
+            .enable_collection_sync(second.id)
+            .expect("enable second")
+            .expect("collection");
 
         let export = storage.export_sync().expect("export");
         assert_eq!(export.changes.collections.len(), 2);
@@ -339,6 +367,83 @@ mod tests {
         assert_eq!(references.len(), 1);
         assert_eq!(references[0].collection_id, "dcol_test");
         assert_eq!(references[0].revision, 12);
+    }
+
+    #[test]
+    fn imports_local_package_as_copy_and_syncs_after_enable() {
+        let (_dir, storage) = setup();
+        let package = parse(
+            &json!({
+                "format": "dianwo.dpkg",
+                "version": 1,
+                "collection_id": "local-source-uid",
+                "revision": 0,
+                "origin": "local",
+                "collection": { "name": "本地集合", "color": "#3d8bff" },
+                "contents": [
+                    { "uid": "ct_local", "kind": "word", "text": "apple", "translation": "苹果", "meta": {} }
+                ]
+            })
+            .to_string(),
+        )
+        .expect("parse");
+        assert!(package.local_origin);
+
+        let imported = storage.import_collection(&package).expect("import");
+        assert_eq!(imported.fork_mode, "copy");
+        assert_eq!(imported.source_collection_id, "");
+        assert_eq!(imported.source_revision, 0);
+        assert!(!imported.sync_enabled);
+        assert!(storage
+            .export_sync()
+            .expect("outbox after import")
+            .max_outbox_id
+            == 0);
+
+        let contents = storage
+            .list_contents(None, Some(imported.id), None, 50)
+            .expect("list");
+        assert_eq!(contents.len(), 1);
+        storage
+            .create_content_review(contents[0].id, 3)
+            .expect("review before enable")
+            .expect("content");
+        storage
+            .update_content(
+                contents[0].id,
+                crate::storage::ContentPatch {
+                    text: Some("apples".to_string()),
+                    translation: None,
+                    translation_changed: false,
+                    collection_ids: None,
+                    meta: None,
+                },
+            )
+            .expect("update imported copy");
+
+        let before_enable = storage.export_sync().expect("export before enable");
+        assert_eq!(before_enable.max_outbox_id, 0);
+        assert!(before_enable.changes.collections.is_empty());
+        assert!(before_enable.changes.contents.is_empty());
+        assert!(storage.list_sync_references().expect("refs").is_empty());
+        assert!(storage.list_reference_forks().expect("forks").is_empty());
+
+        let enabled = storage
+            .enable_collection_sync(imported.id)
+            .expect("enable")
+            .expect("collection");
+        assert!(enabled.sync_enabled);
+        let export = storage.export_sync().expect("export after enable");
+        assert_eq!(export.changes.collections.len(), 1);
+        assert_eq!(export.changes.collections[0].uid, imported.uid);
+        assert_eq!(export.changes.contents.len(), 1);
+        assert_eq!(export.changes.contents[0].text, "apples");
+        assert_eq!(
+            export.changes.contents[0].collection_uids,
+            vec![imported.uid.clone()]
+        );
+        assert_eq!(export.changes.progress.len(), 1);
+        assert_eq!(export.changes.reviews.len(), 1);
     }
 
     #[test]

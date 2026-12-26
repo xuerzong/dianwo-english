@@ -40,6 +40,7 @@ export interface Collection {
   source_collection_id?: string
   source_revision?: number
   fork_mode?: 'copy' | 'snapshot' | 'reference'
+  sync_enabled?: boolean
   sentence_count: number
   word_count: number
   created_at: string
@@ -119,6 +120,10 @@ export interface BackendInfo {
 export interface McpStdioConfig {
   command: string
   args: string[]
+}
+
+export interface ExportedCollection {
+  fileName: string
 }
 
 export interface SyncReport {

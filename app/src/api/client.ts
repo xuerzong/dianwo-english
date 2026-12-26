@@ -14,6 +14,7 @@ import type {
   CreateContentPayload,
   DashboardStats,
   DownloadStatus,
+  ExportedCollection,
   HealthResponse,
   McpStdioConfig,
   ModelStatus,
@@ -379,6 +380,21 @@ export const api = {
     })
     notifyLocalMutation()
     return normalizeLocalCollection(collection)
+  },
+
+  enableCollectionSync: async (id: string): Promise<Collection> => {
+    const collection = await call<Collection>('enable_collection_sync', {
+      collectionId: toLocalId(id),
+    })
+    notifyLocalMutation()
+    return normalizeLocalCollection(collection)
+  },
+
+  exportCollection: (id: string, path: string): Promise<ExportedCollection> => {
+    return call<ExportedCollection>('export_collection', {
+      collectionId: toLocalId(id),
+      path,
+    })
   },
 
   synthesize: async (payload: {

@@ -1,3 +1,4 @@
+use serde::Serialize;
 use tauri::State;
 
 use crate::error::ApiError;
@@ -56,4 +57,39 @@ pub fn copy_collection(
     collection_id: i64,
 ) -> Result<Collection, ApiError> {
     Ok(state.storage.copy_reference_collection(collection_id)?)
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedCollection {
+    pub file_name: String,
+}
+
+#[tauri::command]
+pub fn enable_collection_sync(
+    state: State<'_, AppState>,
+    collection_id: i64,
+) -> Result<Collection, ApiError> {
+    state
+        .storage
+        .enable_collection_sync(collection_id)?
+        .ok_or_else(|| ApiError::not_found("集合不存在。"))
+}
+
+#[tauri::command]
+pub fn export_collection(
+    state: State<'_, AppState>,
+    collection_id: i64,
+    path: String,
+) -> Result<ExportedCollection, ApiError> {
+    let export = state
+        .storage
+        .export_collection(collection_id)?
+        .ok_or_else(|| ApiError::not_found("集合不存在。"))?;
+    let package = crate::dpkg::build(&export)?;
+    std::fs::write(&path, package.content.as_bytes())
+        .map_err(|error| ApiError::new(500, format!("保存离线包失败：{error}"), None))?;
+    Ok(ExportedCollection {
+        file_name: package.file_name,
+    })
 }

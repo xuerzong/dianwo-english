@@ -3,6 +3,7 @@
 .Page {
   width: 100%;
   max-width: 48rem;
+  min-height: var(--app-height);
   margin: 0 auto;
   padding: 1rem;
   display: flex;
@@ -22,6 +23,7 @@
 
 .Body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1rem;
   padding-top: 1.25rem;
@@ -59,6 +61,18 @@
 .FrontHint {
   color: rgb(var(--color-neutral-400));
   font-size: 0.75rem;
+}
+
+.Prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 100%;
+
+  > button {
+    flex-shrink: 0;
+  }
 }
 
 .Word {
@@ -256,6 +270,16 @@
     font-size: 0.625rem;
     font-weight: bold;
   }
+}
+
+.RatingBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin: auto -1rem -1rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--page-background);
 }
 
 .Ratings {

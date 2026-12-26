@@ -1,13 +1,16 @@
 use std::collections::HashSet;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
 use crate::config::normalise_whitespace;
 use crate::error::ApiError;
-use crate::storage::types::{CollectionImport, CollectionImportContent, ContentKind, ContentMeta};
 use crate::storage::text_hash;
+use crate::storage::types::{
+    CollectionExport, CollectionImport, CollectionImportContent, ContentKind, ContentMeta,
+};
+use crate::util::now_iso;
 use crate::validate::{validate_color, validate_str_len};
 
 const DPKG_FORMAT: &str = "dianwo.dpkg";
@@ -16,6 +19,117 @@ const MAX_CONTENTS: usize = 100_000;
 
 fn default_version() -> u32 {
     DPKG_VERSION
+}
+
+#[derive(Debug, Serialize)]
+struct BuiltCollection<'a> {
+    source_id: &'a str,
+    name: &'a str,
+    color: &'a str,
+}
+
+#[derive(Debug, Serialize)]
+struct BuiltContent<'a> {
+    uid: &'a str,
+    kind: &'a str,
+    text: &'a str,
+    translation: Option<&'a str>,
+    meta: &'a ContentMeta,
+}
+
+#[derive(Debug, Serialize)]
+struct BuiltDpkg<'a> {
+    format: &'static str,
+    version: u32,
+    exported_at: String,
+    collection_id: &'a str,
+    revision: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    origin: Option<&'static str>,
+    collection: BuiltCollection<'a>,
+    contents: Vec<BuiltContent<'a>>,
+}
+
+pub struct BuiltCollectionDpkg {
+    pub file_name: String,
+    pub content: String,
+}
+
+pub fn sanitize_file_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|character| {
+            if character.is_control()
+                || matches!(
+                    character,
+                    '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'
+                )
+            {
+                '_'
+            } else {
+                character
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches('.');
+    let base = if trimmed.is_empty() {
+        "collection"
+    } else {
+        trimmed
+    };
+    if base.to_lowercase().ends_with(".dpkg") {
+        base.to_string()
+    } else {
+        format!("{base}.dpkg")
+    }
+}
+
+pub fn build(export: &CollectionExport) -> Result<BuiltCollectionDpkg, ApiError> {
+    let collection_id = export.collection_id.trim();
+    if collection_id.is_empty() {
+        return Err(ApiError::validation("集合缺少 ID，无法导出离线包。"));
+    }
+    validate_str_len(collection_id, 1, 64, "集合 ID")?;
+    if export.contents.len() > MAX_CONTENTS {
+        return Err(ApiError::validation(format!(
+            "离线包内容数量不能超过 {MAX_CONTENTS} 条。"
+        )));
+    }
+    let contents = export
+        .contents
+        .iter()
+        .map(|content| BuiltContent {
+            uid: content.uid.as_str(),
+            kind: content.kind.as_str(),
+            text: content.text.as_str(),
+            translation: content.translation.as_deref(),
+            meta: &content.meta,
+        })
+        .collect();
+    let payload = BuiltDpkg {
+        format: DPKG_FORMAT,
+        version: DPKG_VERSION,
+        exported_at: now_iso(),
+        collection_id,
+        revision: export.revision.max(0),
+        origin: if export.local_origin {
+            Some("local")
+        } else {
+            None
+        },
+        collection: BuiltCollection {
+            source_id: collection_id,
+            name: export.name.as_str(),
+            color: export.color.as_str(),
+        },
+        contents,
+    };
+    let content = serde_json::to_string(&payload)
+        .map_err(|error| ApiError::new(500, format!("生成离线包失败：{error}"), None))?;
+    Ok(BuiltCollectionDpkg {
+        file_name: sanitize_file_name(&export.name),
+        content,
+    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -28,6 +142,8 @@ struct RawDpkg {
     collection_id: String,
     #[serde(default)]
     revision: i64,
+    #[serde(default)]
+    origin: String,
     collection: Option<RawCollection>,
     #[serde(default)]
     contents: Vec<RawContent>,
@@ -139,11 +255,18 @@ pub fn parse(content: &str) -> Result<CollectionImport, ApiError> {
         });
     }
 
+    let origin = raw.origin.trim();
+    let local_origin = if origin.is_empty() {
+        !collection_id.starts_with("dcol_")
+    } else {
+        origin.eq_ignore_ascii_case("local")
+    };
     Ok(CollectionImport {
         collection_id,
         revision: raw.revision.max(0),
         name,
         color,
+        local_origin,
         contents,
     })
 }
@@ -182,6 +305,29 @@ mod tests {
             parsed.contents[0].meta.phonetic.as_deref(),
             Some("/ˈæpl/")
         );
+    }
+
+    #[test]
+    fn treats_legacy_local_package_as_local_origin() {
+        let content = json!({
+            "format": "dianwo.dpkg",
+            "version": 1,
+            "collection_id": "a6a9d4a0-5e5a-4a0e-9c0e-1f2b3c4d5e6f",
+            "collection": { "name": "本地集合", "color": "#3d8bff" },
+            "contents": []
+        })
+        .to_string();
+        assert!(parse(&content).expect("parse").local_origin);
+
+        let public_content = json!({
+            "format": "dianwo.dpkg",
+            "version": 1,
+            "collection_id": "dcol_public",
+            "collection": { "name": "公共集合", "color": "#3d8bff" },
+            "contents": []
+        })
+        .to_string();
+        assert!(!parse(&public_content).expect("parse").local_origin);
     }
 
     #[test]

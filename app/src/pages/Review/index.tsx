@@ -6,6 +6,7 @@ import { contentsApi } from '@/api/client'
 import { Button, Spinner } from '@dianwo.co/ui'
 import { BackButton } from '@/components/BackButton'
 import { ProgressBar } from '@/components/ProgressBar'
+import { PronunciationButton } from '@/components/PronunciationButton'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
 import { cx } from '@/utils'
@@ -198,7 +199,10 @@ const ReviewPage: React.FC = () => {
             <span className={s.FrontHint}>
               {t(isSentence ? 'review.frontSentence' : 'review.frontWord')}
             </span>
-            <span className={isSentence ? s.Sentence : s.Word}>{current.text}</span>
+            <div className={s.Prompt}>
+              <span className={isSentence ? s.Sentence : s.Word}>{current.text}</span>
+              <PronunciationButton text={current.text} />
+            </div>
           </div>
 
           {revealed && (
@@ -334,19 +338,21 @@ const ReviewPage: React.FC = () => {
             <span className={s.KeyHint}>Space</span>
           </Button>
         ) : (
-          <div className={s.Ratings}>
-            {ratings.map((rating) => (
-              <Button
-                key={rating.value}
-                variant="primary"
-                className={rating.className}
-                loading={submitting}
-                onClick={() => rate(rating.value)}
-              >
-                {rating.label}
-                <span className={s.KeyHint}>{rating.value}</span>
-              </Button>
-            ))}
+          <div className={s.RatingBar}>
+            <div className={s.Ratings}>
+              {ratings.map((rating) => (
+                <Button
+                  key={rating.value}
+                  variant="primary"
+                  className={rating.className}
+                  loading={submitting}
+                  onClick={() => rate(rating.value)}
+                >
+                  {rating.label}
+                  <span className={s.KeyHint}>{rating.value}</span>
+                </Button>
+              ))}
+            </div>
           </div>
         )}
       </div>

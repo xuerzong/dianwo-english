@@ -51,6 +51,7 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     transaction.execute_batch(SCHEMA_SQL)?;
     ensure_sync_columns(&transaction)?;
     ensure_reference_columns(&transaction)?;
+    ensure_collection_sync_enabled(&transaction)?;
     ensure_progress_columns(&transaction)?;
 
     let collection_columns = table_columns(&transaction, "collections")?;
@@ -314,6 +315,19 @@ fn ensure_reference_columns(connection: &Connection) -> Result<(), StorageError>
     if !link_columns.iter().any(|column| column == "is_reference") {
         connection.execute_batch(
             "ALTER TABLE collection_contents ADD COLUMN is_reference INTEGER NOT NULL DEFAULT 0",
+        )?;
+    }
+    Ok(())
+}
+
+fn ensure_collection_sync_enabled(connection: &Connection) -> Result<(), StorageError> {
+    let collection_columns = table_columns(connection, "collections")?;
+    if !collection_columns
+        .iter()
+        .any(|column| column == "sync_enabled")
+    {
+        connection.execute_batch(
+            "ALTER TABLE collections ADD COLUMN sync_enabled INTEGER NOT NULL DEFAULT 1",
         )?;
     }
     Ok(())

@@ -3,7 +3,7 @@ use rusqlite::types::Value;
 use uuid::Uuid;
 
 use super::contents::{CONTENT_SELECT, attach_content_collections, content_from_row};
-use super::sync::enqueue_outbox;
+use super::sync::{content_sync_allowed, enqueue_outbox};
 use super::types::*;
 use super::{Storage, StorageError};
 use crate::util::now_iso;
@@ -38,7 +38,9 @@ impl Storage {
             "UPDATE contents SET progress_updated_at = ? WHERE id = ?",
             (&now, content_id),
         )?;
-        enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
+        if content_sync_allowed(&transaction, content_id)? {
+            enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
+        }
         transaction.commit()?;
         self.get_content(content_id)
     }
@@ -66,7 +68,9 @@ impl Storage {
             "UPDATE contents SET progress_updated_at = ? WHERE id = ?",
             (&now, content_id),
         )?;
-        enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
+        if content_sync_allowed(&transaction, content_id)? {
+            enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
+        }
         transaction.commit()?;
         Ok(changed > 0)
     }
@@ -90,6 +94,7 @@ impl Storage {
             return Ok(None);
         };
         let now = now_iso();
+        let should_sync = content_sync_allowed(&transaction, content_id)?;
         let card: Option<i64> = transaction
             .query_row(
                 "SELECT content_id FROM content_cards WHERE content_id = ?",
@@ -114,13 +119,17 @@ impl Storage {
                     &log.review_datetime,
                 ),
             )?;
-            enqueue_outbox(&transaction, "review", &review_uid, &log.review_datetime)?;
+            if should_sync {
+                enqueue_outbox(&transaction, "review", &review_uid, &log.review_datetime)?;
+            }
         }
         transaction.execute(
             "UPDATE contents SET progress_updated_at = ? WHERE id = ?",
             (&now, content_id),
         )?;
-        enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
+        if should_sync {
+            enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
+        }
         transaction.commit()?;
         self.get_content(content_id)
     }

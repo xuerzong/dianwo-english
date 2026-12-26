@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronRight,
   Copy,
+  Download,
   Ellipsis,
   FileText,
   Languages,
@@ -12,9 +13,11 @@ import {
   Plus,
   Quote,
   Trash2,
+  Upload,
 } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { save } from '@tauri-apps/plugin-dialog'
 import { api, ApiError, contentsApi } from '@/api/client'
 import {
   Button,
@@ -35,7 +38,7 @@ import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Content } from '@/types'
-import { cx, formatDate } from '@/utils'
+import { cx, formatDate, toDpkgFileName } from '@/utils'
 import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
@@ -81,6 +84,9 @@ const CollectionDetailPage: React.FC = () => {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [copying, setCopying] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [enablingSync, setEnablingSync] = useState(false)
+  const [syncConfirmOpen, setSyncConfirmOpen] = useState(false)
 
   const load = useCallback(async () => {
     if (!collectionId) {
@@ -180,6 +186,63 @@ const CollectionDetailPage: React.FC = () => {
       )
     } finally {
       setCopying(false)
+    }
+  }
+
+  const handleExport = async () => {
+    const target = headerCollection
+    if (!target || exporting) {
+      return
+    }
+    setExporting(true)
+    try {
+      const selectedPath = await save({
+        title: t('collections.export'),
+        defaultPath: toDpkgFileName(target.name),
+        filters: [{ name: t('collections.dpkgFileType'), extensions: ['dpkg'] }],
+      })
+      if (!selectedPath) {
+        return
+      }
+      const path = selectedPath.toLowerCase().endsWith('.dpkg')
+        ? selectedPath
+        : `${selectedPath}.dpkg`
+      await api.exportCollection(target.id, path)
+      toast.success(t('collections.exported'), { description: path })
+    } catch (nextError) {
+      toast.error(
+        nextError instanceof ApiError
+          ? nextError.message
+          : t('collections.exportFailed', {
+              message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+            })
+      )
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleEnableSync = async () => {
+    const target = headerCollection
+    if (!target || enablingSync) {
+      return
+    }
+    setEnablingSync(true)
+    try {
+      const updated = await api.enableCollectionSync(target.id)
+      setCollection(updated)
+      setSyncConfirmOpen(false)
+      toast.success(t('collections.syncEnabled'))
+    } catch (nextError) {
+      toast.error(
+        nextError instanceof ApiError
+          ? nextError.message
+          : t('collections.syncFailed', {
+              message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+            })
+      )
+    } finally {
+      setEnablingSync(false)
     }
   }
 
@@ -395,7 +458,14 @@ const CollectionDetailPage: React.FC = () => {
           },
         ]}
         title={headerCollection.name}
-        desktopExtra={<p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>}
+        desktopExtra={
+          <p className={s.Subtitle}>
+            {t('collections.counts', headerCounts)}
+            {headerCollection.sync_enabled === false
+              ? ` · ${t('collections.syncDisabled')}`
+              : ''}
+          </p>
+        }
         onBack={() => goBack()}
         actions={
           isSnapshot ? (
@@ -421,6 +491,10 @@ const CollectionDetailPage: React.FC = () => {
                   <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
                     <Play />
                     {t('collections.review')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={exporting} onSelect={() => handleExport()}>
+                    <Download />
+                    {exporting ? t('collections.exporting') : t('collections.export')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -481,6 +555,21 @@ const CollectionDetailPage: React.FC = () => {
                     <Play />
                     {t('collections.review')}
                   </DropdownMenuItem>
+                  <DropdownMenuItem disabled={exporting} onSelect={() => handleExport()}>
+                    <Download />
+                    {exporting ? t('collections.exporting') : t('collections.export')}
+                  </DropdownMenuItem>
+                  {headerCollection.sync_enabled === false && (
+                    <DropdownMenuItem
+                      disabled={enablingSync}
+                      onSelect={() => setSyncConfirmOpen(true)}
+                    >
+                      <Upload />
+                      {enablingSync
+                        ? t('collections.syncingCloud')
+                        : t('collections.syncToCloud')}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => setEditOpen(true)}>
                     <Pencil />
@@ -515,6 +604,23 @@ const CollectionDetailPage: React.FC = () => {
           setCollection(saved)
           toast.success(t('common.saveSuccess'))
         }}
+      />
+
+      <ConfirmDialog
+        open={syncConfirmOpen}
+        title={t('collections.syncConfirmTitle')}
+        description={
+          headerCollection.fork_mode === 'reference'
+            ? t('collections.syncConfirmReference', { name: headerCollection.name })
+            : t('collections.syncConfirmCopy', {
+                name: headerCollection.name,
+                count: headerCounts.sentences + headerCounts.words,
+              })
+        }
+        confirmLabel={t('collections.syncToCloud')}
+        busy={enablingSync}
+        onConfirm={() => handleEnableSync()}
+        onCancel={() => setSyncConfirmOpen(false)}
       />
 
       <ConfirmDialog

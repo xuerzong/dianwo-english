@@ -5,7 +5,10 @@ use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use uuid::Uuid;
 
 use super::hash::text_hash;
-use super::sync::{build_content_record_by_id, enqueue_outbox, save_tombstone};
+use super::sync::{
+    build_content_record_by_id, collections_allow_sync, content_sync_allowed, enqueue_outbox,
+    save_tombstone,
+};
 use super::types::*;
 use super::{Storage, StorageError, json_text, state_from_card_state};
 use crate::util::now_iso;
@@ -321,7 +324,9 @@ impl Storage {
                 params![collection_id, content_id, &hash, &now],
             )?;
         }
-        enqueue_outbox(&transaction, "content", &uid, &now)?;
+        if collections_allow_sync(&transaction, new.collection_ids)? {
+            enqueue_outbox(&transaction, "content", &uid, &now)?;
+        }
         transaction.commit()?;
         self.get_content(content_id)?
             .ok_or_else(|| StorageError::Invalid("内容创建后无法读取。".to_string()))
@@ -461,7 +466,9 @@ impl Storage {
                 )?;
             }
         }
-        enqueue_outbox(&transaction, "content", &current.uid, &now)?;
+        if collections_allow_sync(&transaction, &next_collection_ids)? {
+            enqueue_outbox(&transaction, "content", &current.uid, &now)?;
+        }
         transaction.commit()?;
         self.get_content(content_id)
     }
@@ -493,13 +500,16 @@ impl Storage {
             return Ok(false);
         };
         let now = now_iso();
-        if let Some(mut record) = build_content_record_by_id(&transaction, content_id, None)? {
-            record.deleted = true;
-            record.updated_at = now.clone();
-            let payload = serde_json::to_string(&record)
-                .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
-            save_tombstone(&transaction, "content", &uid, &payload, &now)?;
-            enqueue_outbox(&transaction, "content", &uid, &now)?;
+        let should_sync = content_sync_allowed(&transaction, content_id)?;
+        if should_sync {
+            if let Some(mut record) = build_content_record_by_id(&transaction, content_id, None)? {
+                record.deleted = true;
+                record.updated_at = now.clone();
+                let payload = serde_json::to_string(&record)
+                    .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
+                save_tombstone(&transaction, "content", &uid, &payload, &now)?;
+                enqueue_outbox(&transaction, "content", &uid, &now)?;
+            }
         }
         let changed = transaction.execute("DELETE FROM contents WHERE id = ?", [content_id])?;
         transaction.commit()?;
@@ -539,7 +549,9 @@ impl Storage {
             "#,
             (&now, best, &now, &now, content_id),
         )?;
-        enqueue_outbox(&connection, "progress", &current.uid, &now)?;
+        if content_sync_allowed(&connection, content_id)? {
+            enqueue_outbox(&connection, "progress", &current.uid, &now)?;
+        }
         self.get_content(content_id)
     }
 

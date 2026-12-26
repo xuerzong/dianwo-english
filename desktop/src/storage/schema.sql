@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS collections (
     source_collection_id TEXT NOT NULL DEFAULT '',
     source_revision INTEGER NOT NULL DEFAULT 0,
     fork_mode TEXT NOT NULL DEFAULT 'copy',
+    sync_enabled INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );

@@ -216,10 +216,16 @@ pub struct Collection {
     pub source_revision: i64,
     #[serde(default)]
     pub fork_mode: String,
+    #[serde(default = "default_sync_enabled")]
+    pub sync_enabled: bool,
     pub sentence_count: i64,
     pub word_count: i64,
     pub created_at: String,
     pub updated_at: String,
+}
+
+fn default_sync_enabled() -> bool {
+    true
 }
 
 #[derive(Debug, Clone)]
@@ -237,7 +243,27 @@ pub struct CollectionImport {
     pub revision: i64,
     pub name: String,
     pub color: String,
+    pub local_origin: bool,
     pub contents: Vec<CollectionImportContent>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CollectionExportContent {
+    pub uid: String,
+    pub kind: ContentKind,
+    pub text: String,
+    pub translation: Option<String>,
+    pub meta: ContentMeta,
+}
+
+#[derive(Debug, Clone)]
+pub struct CollectionExport {
+    pub collection_id: String,
+    pub revision: i64,
+    pub name: String,
+    pub color: String,
+    pub local_origin: bool,
+    pub contents: Vec<CollectionExportContent>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

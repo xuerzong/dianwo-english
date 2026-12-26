@@ -10,7 +10,7 @@ use crate::util::now_iso;
 
 pub(super) const COLLECTION_SELECT: &str = r#"
     SELECT c.id, c.uid, c.name, c.color, c.source_collection_id, c.source_revision,
-           c.fork_mode, c.created_at, c.updated_at,
+           c.fork_mode, c.sync_enabled, c.created_at, c.updated_at,
            (SELECT COUNT(*) FROM collection_contents cc
             JOIN contents ct ON ct.id = cc.content_id
             WHERE cc.collection_id = c.id AND ct.kind = 'sentence') AS sentence_count,
@@ -29,6 +29,7 @@ fn collection_from_row(row: &Row<'_>) -> rusqlite::Result<Collection> {
         source_collection_id: row.get("source_collection_id")?,
         source_revision: row.get("source_revision")?,
         fork_mode: row.get("fork_mode")?,
+        sync_enabled: row.get::<_, i64>("sync_enabled")? != 0,
         sentence_count: row.get("sentence_count")?,
         word_count: row.get("word_count")?,
         created_at: row.get("created_at")?,
@@ -130,19 +131,25 @@ impl Storage {
             }
             Err(error) => return Err(error.into()),
         }
-        enqueue_outbox(&connection, "collection", &current.uid, &now)?;
+        if current.sync_enabled {
+            enqueue_outbox(&connection, "collection", &current.uid, &now)?;
+        }
         self.get_collection(collection_id)
     }
 
     pub fn delete_collection(&self, collection_id: i64) -> Result<bool, StorageError> {
         self.initialize()?;
-        if let Some(current) = self.get_collection(collection_id)? {
-            if current.fork_mode == "snapshot" {
-                return Err(StorageError::ReadOnly(
-                    "公共集合为只读，请先复制为我的集合。".to_string(),
-                ));
+        let sync_enabled = match self.get_collection(collection_id)? {
+            Some(current) => {
+                if current.fork_mode == "snapshot" {
+                    return Err(StorageError::ReadOnly(
+                        "公共集合为只读，请先复制为我的集合。".to_string(),
+                    ));
+                }
+                current.sync_enabled
             }
-        }
+            None => true,
+        };
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
         let uid: Option<String> = transaction
@@ -156,13 +163,15 @@ impl Storage {
             return Ok(false);
         };
         let now = now_iso();
-        if let Some(mut record) = build_collection_record(&transaction, &uid)? {
-            record.deleted = true;
-            record.updated_at = now.clone();
-            let payload = serde_json::to_string(&record)
-                .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
-            save_tombstone(&transaction, "collection", &uid, &payload, &now)?;
-            enqueue_outbox(&transaction, "collection", &uid, &now)?;
+        if sync_enabled {
+            if let Some(mut record) = build_collection_record(&transaction, &uid)? {
+                record.deleted = true;
+                record.updated_at = now.clone();
+                let payload = serde_json::to_string(&record)
+                    .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
+                save_tombstone(&transaction, "collection", &uid, &payload, &now)?;
+                enqueue_outbox(&transaction, "collection", &uid, &now)?;
+            }
         }
         let exclusive_ids: Vec<i64> = {
             let mut statement = transaction.prepare(
@@ -176,16 +185,18 @@ impl Storage {
                 .query_map([collection_id, collection_id], |row| row.get(0))?
                 .collect::<Result<Vec<_>, _>>()?
         };
-        for content_id in exclusive_ids {
-            if let Some(mut record) =
-                build_content_record_by_id(&transaction, content_id, Some(collection_id))?
-            {
-                record.deleted = true;
-                record.updated_at = now.clone();
-                let payload = serde_json::to_string(&record)
-                    .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
-                save_tombstone(&transaction, "content", &record.uid, &payload, &now)?;
-                enqueue_outbox(&transaction, "content", &record.uid, &now)?;
+        if sync_enabled {
+            for content_id in &exclusive_ids {
+                if let Some(mut record) =
+                    build_content_record_by_id(&transaction, *content_id, Some(collection_id))?
+                {
+                    record.deleted = true;
+                    record.updated_at = now.clone();
+                    let payload = serde_json::to_string(&record)
+                        .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
+                    save_tombstone(&transaction, "content", &record.uid, &payload, &now)?;
+                    enqueue_outbox(&transaction, "content", &record.uid, &now)?;
+                }
             }
         }
         transaction.execute(
@@ -205,6 +216,74 @@ impl Storage {
             transaction.execute("DELETE FROM collections WHERE id = ?", [collection_id])?;
         transaction.commit()?;
         Ok(changed > 0)
+    }
+
+    pub fn enable_collection_sync(
+        &self,
+        collection_id: i64,
+    ) -> Result<Option<Collection>, StorageError> {
+        self.initialize()?;
+        let Some(current) = self.get_collection(collection_id)? else {
+            return Ok(None);
+        };
+        if current.sync_enabled {
+            return Ok(Some(current));
+        }
+        let now = now_iso();
+        let mut connection = self.connect()?;
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "UPDATE collections SET sync_enabled = 1, updated_at = ? WHERE id = ?",
+            (&now, collection_id),
+        )?;
+        enqueue_outbox(&transaction, "collection", &current.uid, &now)?;
+        if current.fork_mode != "reference" {
+            let content_uids: Vec<String> = {
+                let mut statement = transaction.prepare(
+                    "SELECT c.uid FROM collection_contents cc \
+                     JOIN contents c ON c.id = cc.content_id \
+                     WHERE cc.collection_id = ? ORDER BY c.id ASC",
+                )?;
+                statement
+                    .query_map([collection_id], |row| row.get(0))?
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            for uid in content_uids {
+                enqueue_outbox(&transaction, "content", &uid, &now)?;
+            }
+            let progress_uids: Vec<String> = {
+                let mut statement = transaction.prepare(
+                    "SELECT c.uid FROM collection_contents cc \
+                     JOIN contents c ON c.id = cc.content_id \
+                     WHERE cc.collection_id = ? AND c.progress_updated_at <> '' \
+                     ORDER BY c.id ASC",
+                )?;
+                statement
+                    .query_map([collection_id], |row| row.get(0))?
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            for uid in progress_uids {
+                enqueue_outbox(&transaction, "progress", &uid, &now)?;
+            }
+            let review_uids: Vec<String> = {
+                let mut statement = transaction.prepare(
+                    "SELECT r.uid FROM reviews r \
+                     JOIN collection_contents cc ON cc.content_id = r.content_id \
+                     WHERE cc.collection_id = ? \
+                     ORDER BY r.id ASC",
+                )?;
+                statement
+                    .query_map([collection_id], |row| row.get(0))?
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            for uid in review_uids {
+                if !uid.is_empty() {
+                    enqueue_outbox(&transaction, "review", &uid, &now)?;
+                }
+            }
+        }
+        transaction.commit()?;
+        self.get_collection(collection_id)
     }
 }
 

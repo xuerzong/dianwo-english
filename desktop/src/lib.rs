@@ -85,6 +85,7 @@ pub fn run() {
     }));
     let builder = builder
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
@@ -107,6 +108,8 @@ pub fn run() {
             commands::collections::delete_collection,
             commands::collections::import_collection,
             commands::collections::copy_collection,
+            commands::collections::enable_collection_sync,
+            commands::collections::export_collection,
             commands::contents::list_contents,
             commands::contents::content_stats,
             commands::contents::get_content,
