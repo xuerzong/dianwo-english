@@ -135,6 +135,8 @@ const zh = {
   'collections.phrases': '短语',
   'collections.contentType': '内容类型',
   'collections.studyStatus': '学习状态',
+  'collections.searchLabel': '搜索',
+  'collections.searchPlaceholder': '搜索句子、单词、释义…',
   'collections.statusNew': '新学',
   'collections.noFilteredCards': '没有符合筛选条件的内容',
   'collections.noFilteredCardsDesc': '调整或清除筛选条件后再试。',

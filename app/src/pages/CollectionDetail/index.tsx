@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   Quote,
+  Search,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Input,
   Select,
   Spinner,
 } from '@dianwo.co/ui'
@@ -56,6 +58,48 @@ const matchesKind = (content: Content, filter: CardFilter): boolean =>
 
 const matchesStatus = (content: Content, filter: StatusFilter): boolean =>
   filter === 'all' || contentState(content) === filter
+
+const collectContentSearchText = (content: Content): string => {
+  const parts: string[] = [content.text, content.lemma ?? '', content.translation ?? '']
+  for (const chunk of content.meta.chunks ?? []) {
+    parts.push(chunk.text, chunk.translation ?? '')
+  }
+  for (const unit of content.meta.units ?? []) {
+    parts.push(unit.text)
+  }
+  for (const inflection of content.meta.inflections ?? []) {
+    parts.push(inflection.label, inflection.form)
+  }
+  for (const sense of content.meta.senses ?? []) {
+    parts.push(sense.upos, sense.translation)
+    for (const phrase of sense.phrases) {
+      parts.push(phrase.phrase, phrase.translation)
+      for (const example of phrase.examples) {
+        parts.push(example.sentence, example.translation ?? '')
+      }
+    }
+  }
+  for (const collocation of content.meta.collocations ?? []) {
+    parts.push(collocation.phrase, collocation.meaning ?? '')
+    if (collocation.example) {
+      parts.push(collocation.example, collocation.exampleTranslation ?? '')
+    }
+    for (const example of collocation.examples) {
+      parts.push(example.sentence, example.translation ?? '')
+    }
+  }
+  for (const example of content.meta.examples ?? []) {
+    parts.push(example.sentence, example.translation ?? '')
+  }
+  return parts.filter(Boolean).join('\n').toLowerCase()
+}
+
+const matchesQuery = (searchText: string, terms: string[]): boolean => {
+  if (terms.length === 0) {
+    return true
+  }
+  return terms.every((term) => searchText.includes(term))
+}
 
 const stateLabel = (state: string, t: ReturnType<typeof useTranslate>): string => {
   if (state === 'unadded') {
@@ -88,6 +132,7 @@ const CollectionDetailPage: React.FC = () => {
   const [contents, setContents] = useState<Content[]>([])
   const [filter, setFilter] = useState<CardFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [query, setQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -131,6 +176,15 @@ const CollectionDetailPage: React.FC = () => {
     load()
   }, [load])
 
+  const searchTerms = useMemo(
+    () => query.trim().toLowerCase().split(/\s+/).filter(Boolean),
+    [query]
+  )
+  const searchIndex = useMemo(
+    () => new Map(contents.map((content) => [content.id, collectContentSearchText(content)])),
+    [contents]
+  )
+
   const counts = useMemo<Record<CardFilter, number>>(() => {
     const next: Record<CardFilter, number> = {
       all: 0,
@@ -139,14 +193,17 @@ const CollectionDetailPage: React.FC = () => {
       phrase: 0,
     }
     for (const content of contents) {
-      if (!matchesStatus(content, statusFilter)) {
+      if (
+        !matchesStatus(content, statusFilter) ||
+        !matchesQuery(searchIndex.get(content.id) ?? '', searchTerms)
+      ) {
         continue
       }
       next.all += 1
       next[content.kind] += 1
     }
     return next
-  }, [contents, statusFilter])
+  }, [searchIndex, searchTerms, contents, statusFilter])
 
   const statusCounts = useMemo<Record<StatusFilter, number>>(() => {
     const next: Record<StatusFilter, number> = {
@@ -157,21 +214,27 @@ const CollectionDetailPage: React.FC = () => {
       relearning: 0,
     }
     for (const content of contents) {
-      if (!matchesKind(content, filter)) {
+      if (
+        !matchesKind(content, filter) ||
+        !matchesQuery(searchIndex.get(content.id) ?? '', searchTerms)
+      ) {
         continue
       }
       next.all += 1
       next[contentState(content)] += 1
     }
     return next
-  }, [contents, filter])
+  }, [contents, filter, searchIndex, searchTerms])
 
   const items = useMemo(
     () =>
       contents.filter(
-        (content) => matchesKind(content, filter) && matchesStatus(content, statusFilter)
+        (content) =>
+          matchesKind(content, filter) &&
+          matchesStatus(content, statusFilter) &&
+          matchesQuery(searchIndex.get(content.id) ?? '', searchTerms)
       ),
-    [contents, filter, statusFilter]
+    [contents, filter, searchIndex, searchTerms, statusFilter]
   )
   const sentenceCount = useMemo(
     () => contents.filter((content) => content.kind === 'sentence').length,
@@ -353,6 +416,22 @@ const CollectionDetailPage: React.FC = () => {
     contentBody = (
       <>
         <div className={s.Filters}>
+          <div className={cx(s.FilterField, s.SearchFilter)}>
+            <span className={s.FilterLabel}>{t('collections.searchLabel')}</span>
+            <div className={s.SearchField}>
+              <Search className={s.SearchIcon} />
+              <Input
+                value={query}
+                className={s.SearchInput}
+                placeholder={t('collections.searchPlaceholder')}
+                aria-label={t('collections.searchLabel')}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setVisibleCount(PAGE_SIZE)
+                }}
+              />
+            </div>
+          </div>
           <div className={s.FilterField}>
             <span className={s.FilterLabel}>{t('collections.contentType')}</span>
             <Select
@@ -402,6 +481,7 @@ const CollectionDetailPage: React.FC = () => {
                 <Button
                   variant="secondary"
                   onClick={() => {
+                    setQuery('')
                     setFilter('all')
                     setStatusFilter('all')
                     setVisibleCount(PAGE_SIZE)

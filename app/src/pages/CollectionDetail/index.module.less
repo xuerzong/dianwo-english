@@ -43,6 +43,18 @@
       width: 100%;
     }
   }
+
+  .SearchFilter {
+    flex: 1 1 100%;
+  }
+
+  .SearchField {
+    flex: 1;
+  }
+
+  .FilterField .SearchInput {
+    width: 100%;
+  }
 }
 
 .Filters {
@@ -66,6 +78,30 @@
     border-radius: 62.5rem;
     font-size: 0.875rem;
   }
+}
+
+.SearchField {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.SearchIcon {
+  position: absolute;
+  left: 0.75rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.FilterField .SearchInput {
+  width: 18rem;
+  height: 2.5rem;
+  padding: 0 0.75rem 0 2.25rem;
+  border-radius: 62.5rem;
+  font-size: 0.875rem;
 }
 
 .FilterLabel {
