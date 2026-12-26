@@ -87,12 +87,7 @@ export const ActivityCalendarDialog: React.FC<ActivityCalendarDialogProps> = ({
           >
             <ChevronLeft />
           </button>
-          <span className={s.MonthLabel}>
-            {t('calendar.month', {
-              year: cursor.year,
-              month: cursor.month + 1,
-            })}
-          </span>
+          <span className={s.MonthLabel}>{monthStart.format('YYYY-MM')}</span>
           <button
             type="button"
             className={s.MonthButton}
@@ -121,11 +116,12 @@ export const ActivityCalendarDialog: React.FC<ActivityCalendarDialogProps> = ({
               }
               const key = dateKey(dayjs().year(cursor.year).month(cursor.month).date(day))
               const count = counts.get(key) ?? 0
+              const dateLabel = dayjs(key).format('YYYY-MM-DD')
               return (
                 <span
                   key={key}
                   className={cx(s.Day, count > 0 && s.DayActive, key === todayKey && s.DayToday)}
-                  title={count > 0 ? t('calendar.dayTip', { date: key, count }) : key}
+                  title={count > 0 ? t('calendar.dayTip', { date: dateLabel, count }) : dateLabel}
                 >
                   <span>{day}</span>
                   {count > 0 && <FaFire className={s.Fire} />}

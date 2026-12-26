@@ -26,7 +26,11 @@ import { useDebouncedSearchParam } from '@/hooks/useDebouncedSearchParam'
 import { usePagination } from '@/hooks/usePagination'
 import { useRouterStuff } from '@/hooks/useRouterStuff'
 import { RESOURCE_CONTENT_KINDS } from '@/lib/resource-query'
-import { CONTENT_KIND_LABELS, formatCount, formatDisplayDate } from '@/lib/utils/display'
+import {
+  CONTENT_KIND_LABELS,
+  formatCount,
+  formatDateTimeMinute,
+} from '@/lib/utils/display'
 import styles from './index.module.less'
 
 interface ResourceCollectionViewProps {
@@ -333,7 +337,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                     )}
                   </div>
                   <div className={styles.ContentSide}>
-                    <span className={styles.CardDate}>{formatDisplayDate(content.updated_at)}</span>
+                    <span className={styles.CardDate}>{formatDateTimeMinute(content.updated_at)}</span>
                     <LuChevronRight className={styles.RowArrow} />
                   </div>
                 </button>

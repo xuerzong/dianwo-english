@@ -1,11 +1,11 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import dayjs from 'dayjs'
 import { RefreshCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@dianwo.co/ui'
 import { useAuth } from '@/context/AuthContext'
 import { useSync } from '@/context/SyncContext'
+import { formatDateTime } from '@/lib/date'
 import {
   clearSyncLogs,
   listSyncLogs,
@@ -21,14 +21,6 @@ const formatDuration = (durationMs: number): string => {
     return `${durationMs}ms`
   }
   return `${(durationMs / 1000).toFixed(1)}s`
-}
-
-const formatLogTime = (value: string): string => {
-  const date = dayjs(value)
-  if (!date.isValid()) {
-    return value
-  }
-  return date.format('YYYY-MM-DD HH:mm:ss')
 }
 
 export const CloudSyncSettings: React.FC = () => {
@@ -140,7 +132,7 @@ export const CloudSyncSettings: React.FC = () => {
                     </span>
                   )}
                   <span className={s.Time}>
-                    {formatLogTime(entry.startedAt)}
+                    {formatDateTime(entry.startedAt)}
                   </span>
                   <span className={s.Duration}>
                     {t('cloudSync.duration', {

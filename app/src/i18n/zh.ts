@@ -63,7 +63,6 @@ const zh = {
   'calendar.title': '复习日历',
   'calendar.prevMonth': '上个月',
   'calendar.nextMonth': '下个月',
-  'calendar.month': '{year}年{month}月',
   'calendar.dayTip': '{date} · {count} 次复习',
   'calendar.loadFailed': '加载复习记录失败',
   'home.loadFailed': '加载首页数据失败：{message}',

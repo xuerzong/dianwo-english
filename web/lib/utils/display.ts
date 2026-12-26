@@ -6,15 +6,11 @@ export const CONTENT_KIND_LABELS = {
   sentence: '句子',
 } as const
 
-export const formatDisplayDate = (value: string | Date, fallback = ''): string => {
-  const date = dayjs(value)
-  if (!date.isValid()) {
-    return fallback
-  }
-  return date.format('YYYY年M月D日')
-}
-
-export const formatDisplayDateTime = (value: string | Date | null, fallback = '-'): string => {
+const formatDateTimeValue = (
+  value: string | Date | null | undefined,
+  format: string,
+  fallback: string
+): string => {
   if (!value) {
     return fallback
   }
@@ -22,8 +18,18 @@ export const formatDisplayDateTime = (value: string | Date | null, fallback = '-
   if (!date.isValid()) {
     return fallback
   }
-  return date.format('YYYY年M月D日 HH:mm')
+  return date.format(format)
 }
+
+export const formatDateTime = (
+  value: string | Date | null | undefined,
+  fallback = '-'
+): string => formatDateTimeValue(value, 'YYYY-MM-DD HH:mm:ss', fallback)
+
+export const formatDateTimeMinute = (
+  value: string | Date | null | undefined,
+  fallback = ''
+): string => formatDateTimeValue(value, 'YYYY-MM-DD HH:mm', fallback)
 
 export const formatCount = (value: number): string => {
   if (value >= 10000) {

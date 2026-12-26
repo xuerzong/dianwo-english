@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { FolderIcon } from '@dianwo.co/ui'
 import { LuChevronRight, LuDownload } from 'react-icons/lu'
 import type { AppCollectionResponseData } from '@/lib/schemas/app'
-import { formatCount, formatDisplayDate } from '@/lib/utils/display'
+import { formatCount, formatDateTimeMinute } from '@/lib/utils/display'
 import styles from './index.module.less'
 
 interface CollectionListItemProps {
@@ -54,7 +54,7 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
             </>
           )}
           <span className={styles.MetaSeparator}>·</span>
-          <span>更新于 {formatDisplayDate(collection.updated_at)}</span>
+          <span>更新于 {formatDateTimeMinute(collection.updated_at)}</span>
           {showOrigin && sourceOwnerName && (
             <>
               <span className={styles.MetaSeparator}>·</span>

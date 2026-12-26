@@ -18,7 +18,7 @@ import {
 } from '@dianwo.co/ui'
 import { CreateAccessTokenFormData, readSchemaMessage } from '@/lib/schemas'
 import { copyText } from '@/lib/clipboard'
-import { formatDisplayDateTime } from '@/lib/utils/display'
+import { formatDateTimeMinute } from '@/lib/utils/display'
 import {
   createAccessToken,
   deleteAccessToken,
@@ -123,7 +123,7 @@ export const UserTokenSettings: React.FC = () => {
               <div className={styles.TokenInfo}>
                 <div className={styles.TokenTitleRow}>
                   <strong className={styles.TokenName}>{tokenItem.name || 'Access Token'}</strong>
-                  <span className={styles.TokenDate}>创建于 {formatDisplayDateTime(tokenItem.createdAt)}</span>
+                  <span className={styles.TokenDate}>创建于 {formatDateTimeMinute(tokenItem.createdAt, '-')}</span>
                 </div>
                 <code className={styles.TokenValue}>{tokenItem.token}</code>
               </div>

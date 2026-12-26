@@ -1,7 +1,7 @@
 import type React from 'react'
 import { ChevronRight } from 'lucide-react'
 import { FolderIcon } from '@dianwo.co/ui'
-import { formatDisplayDate } from '@/lib/date'
+import { formatDateTimeMinute } from '@/lib/date'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import s from './index.module.less'
@@ -34,7 +34,7 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({ collecti
           <span className={s.MetaSeparator}>·</span>
           <span>
             {t('collections.updatedAt', {
-              date: formatDisplayDate(collection.updatedAt),
+              date: formatDateTimeMinute(collection.updatedAt),
             })}
           </span>
         </span>

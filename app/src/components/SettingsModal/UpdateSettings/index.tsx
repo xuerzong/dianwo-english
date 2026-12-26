@@ -8,7 +8,8 @@ import { toast } from 'sonner'
 import { Button, Checkbox } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
-import { formatDate, formatPercent } from '@/utils'
+import { formatDateTimeMinute } from '@/lib/date'
+import { formatPercent } from '@/utils'
 import s from './index.module.less'
 
 export const UpdateSettings: React.FC = () => {
@@ -147,7 +148,7 @@ export const UpdateSettings: React.FC = () => {
 
           {update.date && (
             <p className={s.Meta}>
-              {t('updates.releasedAt')} · {formatDate(update.date)}
+              {t('updates.releasedAt')} · {formatDateTimeMinute(update.date)}
             </p>
           )}
 

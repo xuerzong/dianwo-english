@@ -1,4 +1,3 @@
-import dayjs from '@/lib/dayjs'
 import { hasMessage, translate, type MessageKey } from '@/services/i18n'
 
 export const cx = (...values: Array<string | false | null | undefined>): string =>
@@ -126,17 +125,6 @@ export const formatBytes = (bytes: number | null | undefined): string => {
     index += 1
   }
   return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`
-}
-
-export const formatDate = (value: string | null | undefined): string => {
-  if (!value) {
-    return translate('library.neverPracticed')
-  }
-  const date = dayjs(value)
-  if (!date.isValid()) {
-    return value
-  }
-  return date.format('M/D HH:mm')
 }
 
 export const toDpkgFileName = (name: string): string => {

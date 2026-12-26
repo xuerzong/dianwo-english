@@ -6,7 +6,7 @@ import { getCurrentSession } from '@/lib/auth/session'
 import { queryUserByIdOrUnionId } from '@/lib/db/queries/user'
 import { queryUserCollections } from '@/lib/db/queries/app'
 import { parseResourcePagination } from '@/lib/resource-query'
-import { formatDisplayDate, formatDisplayUserName } from '@/lib/utils/display'
+import { formatDateTimeMinute, formatDisplayUserName } from '@/lib/utils/display'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,7 +57,7 @@ const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
       userName={formatDisplayUserName(localUser.name, localUser.id)}
       avatarSeed={localUser.id}
       userAvatar={localUser.image ?? null}
-      joinedAt={formatDisplayDate(localUser.createdAt)}
+      joinedAt={formatDateTimeMinute(localUser.createdAt)}
       isOwner={isOwner}
       collections={result.items}
       pageSize={pageSize}

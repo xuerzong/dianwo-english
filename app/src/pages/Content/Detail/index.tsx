@@ -12,6 +12,7 @@ import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { PronunciationButton } from '@/components/PronunciationButton'
 import { usePlayText } from '@/hooks/usePlayText'
+import { formatDateTimeMinute } from '@/lib/date'
 import { contentEditPath, contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { textHash } from '@/lib/textHash'
@@ -25,7 +26,7 @@ import type {
   WordPhrase,
   WordState,
 } from '@/types'
-import { cx, formatDate, formatPercent, unitKindLabel } from '@/utils'
+import { cx, formatPercent, unitKindLabel } from '@/utils'
 import { formatUpos, parseContent } from '@/utils/content'
 import s from './index.module.less'
 
@@ -418,11 +419,13 @@ const ContentDetailPage: React.FC = () => {
         </div>
         <div className={s.Facts}>
           {card.due && (
-            <span className={s.FactDue}>{t('words.dueAt', { value: formatDate(card.due) })}</span>
+            <span className={s.FactDue}>
+              {t('words.dueAt', { value: formatDateTimeMinute(card.due) })}
+            </span>
           )}
           {content.lastPracticedAt && (
             <span>
-              {t('sentences.lastPracticedAt')} {formatDate(content.lastPracticedAt)}
+              {t('sentences.lastPracticedAt')} {formatDateTimeMinute(content.lastPracticedAt)}
             </span>
           )}
           {headerCollections.map((collection) => (
@@ -439,7 +442,9 @@ const ContentDetailPage: React.FC = () => {
               {collection.name}
             </button>
           ))}
-          {generatedAt && <span>{t('words.generatedAt', { value: formatDate(generatedAt) })}</span>}
+          {generatedAt && (
+            <span>{t('words.generatedAt', { value: formatDateTimeMinute(generatedAt) })}</span>
+          )}
         </div>
       </>
     )
@@ -609,7 +614,7 @@ const ContentDetailPage: React.FC = () => {
                     className={s.Review}
                     data-rating={review.rating}
                   >
-                    {ratingLabel(review.rating, t)} · {formatDate(review.reviewedAt)}
+                    {ratingLabel(review.rating, t)} · {formatDateTimeMinute(review.reviewedAt)}
                   </span>
                 ))}
               </div>

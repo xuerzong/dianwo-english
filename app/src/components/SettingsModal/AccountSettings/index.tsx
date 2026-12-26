@@ -22,8 +22,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
+import { formatDateTimeMinute } from '@/lib/date'
 import { useTranslate } from '@/services/i18n'
-import { formatDate } from '@/utils'
 import s from './index.module.less'
 
 export const AccountSettings: React.FC = () => {
@@ -185,7 +185,7 @@ export const AccountSettings: React.FC = () => {
                 <strong>{tokenItem.name}</strong>
                 <small>
                   {t('account.accessTokenCreatedAt', {
-                    date: formatDate(tokenItem.createdAt),
+                    date: formatDateTimeMinute(tokenItem.createdAt),
                   })}
                 </small>
               </div>

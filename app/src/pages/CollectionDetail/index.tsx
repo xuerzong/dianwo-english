@@ -35,11 +35,12 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { TitleBar } from '@/components/TitleBar'
 import { useGoBack } from '@/hooks/useGoBack'
+import { formatDateTimeMinute } from '@/lib/date'
 import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Content, WordState } from '@/types'
-import { cx, formatDate, toDpkgFileName } from '@/utils'
+import { cx, toDpkgFileName } from '@/utils'
 import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
@@ -505,7 +506,7 @@ const CollectionDetailPage: React.FC = () => {
                     <strong className={s.RowTitle}>{content.text}</strong>
                     <span className={s.RowSub}>
                       {content.translation || t('words.noMeaning')}
-                      {parsed.card.due ? ` · ${formatDate(parsed.card.due)}` : ''}
+                      {parsed.card.due ? ` · ${formatDateTimeMinute(parsed.card.due)}` : ''}
                     </span>
                   </div>
                   <span className={cx(s.State, s[`State_${state}`])}>
