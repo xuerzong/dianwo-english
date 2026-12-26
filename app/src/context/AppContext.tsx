@@ -9,6 +9,7 @@ import {
   type KeyboardThemeName,
   type KeyboardThemeSelection,
 } from '@/lib/keyboard-types'
+import { applyDesktopWindowTheme } from '@/lib/window'
 import { translate } from '@/services/i18n'
 import { resolveFontStack } from '@/services/fonts'
 import { isTauri } from '@/utils'
@@ -146,6 +147,7 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
       root.classList.toggle('dark', dark)
       root.dataset.theme = settings.theme
       root.style.colorScheme = dark ? 'dark' : 'light'
+      applyDesktopWindowTheme(dark)
     }
 
     apply()

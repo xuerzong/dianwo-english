@@ -11,6 +11,8 @@
     "process:default",
     "core:app:default",
     "core:event:default",
+    "core:window:allow-set-theme",
+    "core:window:allow-set-background-color",
     "deep-link:default"
   ]
 }
