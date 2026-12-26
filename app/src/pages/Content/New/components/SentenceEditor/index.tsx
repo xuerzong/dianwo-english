@@ -677,7 +677,7 @@ const SentenceEditorPage: React.FC = () => {
                             disabled={generateEnglishDisabled}
                             onClick={handleGenerateEnglish}
                           >
-                            <Sparkles />
+                            {!generatingEnglish && <Sparkles />}
                             {generatingEnglish ? t('library.generating') : t('library.aiGenerate')}
                           </Button>
                         </div>
@@ -752,7 +752,7 @@ const SentenceEditorPage: React.FC = () => {
                             disabled={aiGenerateDisabled}
                             onClick={handleAiGenerate}
                           >
-                            <Sparkles />
+                            {!translating && <Sparkles />}
                             {translating ? t('library.generating') : t('library.aiGenerate')}
                           </Button>
                         </div>
