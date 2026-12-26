@@ -450,6 +450,7 @@ const zh = {
   'account.openLoginFailed': '打开登录页面失败：{message}',
   'account.loginSuccess': '登录成功，已切换到云端数据',
   'account.loginFailed': '登录失败：{message}',
+  'account.openWebSettings': '打开网页账号设置',
   'account.logout': '退出登录',
   'account.loggedOut': '已退出登录，已切换回本地数据',
   'account.logoutFailed': '退出登录失败：{message}',

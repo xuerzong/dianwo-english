@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import copy from 'copy-to-clipboard'
 import { Copy, LogOut, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import {
   Button,
   Dialog,
@@ -16,7 +17,7 @@ import {
   Input,
   Spinner,
 } from '@dianwo.co/ui'
-import { remoteAuth } from '@/api/remote'
+import { getRemoteWebBaseUrl, remoteAuth } from '@/api/remote'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -92,6 +93,16 @@ export const AccountSettings: React.FC = () => {
       const message = error instanceof Error ? error.message : t('common.unknown')
       toast.error(t('account.logoutFailed', { message }))
     }
+  }
+
+  const handleOpenWebSettings = () => {
+    if (!user?.id) {
+      return
+    }
+    const userSettingsUrl = `${getRemoteWebBaseUrl()}/users/${encodeURIComponent(user.id)}/settings`
+    openUrl(userSettingsUrl).catch(() => {
+      window.open(userSettingsUrl, '_blank', 'noopener,noreferrer')
+    })
   }
 
   const displayName = user?.name || t('account.userName')
@@ -223,13 +234,29 @@ export const AccountSettings: React.FC = () => {
         <div className={s.Authenticated}>
           <div className={s.AccountCard}>
             <div className={s.AccountInfo}>
-              <span className={s.Avatar}>
-                <UserAvatar seed={user?.id || ''} src={user?.avatar} alt={displayName} />
-              </span>
-              <div className={s.AccountText}>
-                <strong>{displayName}</strong>
+              <button
+                type="button"
+                className={s.AvatarButton}
+                aria-label={t('account.openWebSettings')}
+                title={t('account.openWebSettings')}
+                disabled={!user?.id}
+                onClick={() => handleOpenWebSettings()}
+              >
+                <span className={s.Avatar}>
+                  <UserAvatar seed={user?.id || ''} src={user?.avatar} alt={displayName} />
+                </span>
+              </button>
+              <span className={s.AccountText}>
+                <button
+                  type="button"
+                  className={s.AccountName}
+                  disabled={!user?.id}
+                  onClick={() => handleOpenWebSettings()}
+                >
+                  {displayName}
+                </button>
                 <small>{contact}</small>
-              </div>
+              </span>
             </div>
             <Button variant="primary" size="sm" className={s.Logout} onClick={() => handleLogout()}>
               <LogOut />
