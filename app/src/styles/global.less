@@ -183,36 +183,13 @@ textarea {
 }
 
 ::-webkit-scrollbar {
-  width: 0.625rem;
-  height: 0.625rem;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgb(var(--color-neutral-300));
-  border-radius: 62.5rem;
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-@media (max-width: 640px) {
-  ::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-  }
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html.dark ::selection {
   background: rgb(var(--color-primary-800));
-}
-
-html.dark ::-webkit-scrollbar-thumb {
-  background: rgb(var(--color-neutral-600));
-  background-clip: content-box;
 }
 
 /* ------------------------------------------------------------------ */
