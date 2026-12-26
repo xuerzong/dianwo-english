@@ -38,6 +38,58 @@
   font-size: 0.875rem;
 }
 
+.ViewToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 62.5rem;
+  background-color: var(--surface-2);
+}
+
+.ViewButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 62.5rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--color-primary-500));
+    outline-offset: 1px;
+  }
+}
+
+.ViewButtonActive {
+  background-color: var(--background-color);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-color);
+}
+
+.ViewIcon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.List {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  background-color: var(--background-color);
+}
+
 .Loading {
   display: grid;
   place-items: center;

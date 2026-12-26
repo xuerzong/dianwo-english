@@ -1,0 +1,91 @@
+.Row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background-color: var(--surface-2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--color-primary-500));
+    outline-offset: -2px;
+  }
+}
+
+.Folder {
+  --folder-size: 3rem;
+  flex-shrink: 0;
+}
+
+.Info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.Name {
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: bold;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.MetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.MetaSeparator {
+  color: rgb(var(--color-neutral-300));
+}
+
+.Arrow {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: rgb(var(--color-neutral-300));
+}
+
+@media (max-width: 760px) {
+  .Row {
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+  }
+
+  .Folder {
+    --folder-size: 2.75rem;
+  }
+
+  .Arrow {
+    display: none;
+  }
+}
+
+:global(html.dark) .MetaSeparator,
+:global(html.dark) .Arrow {
+  color: rgb(var(--color-neutral-600));
+}

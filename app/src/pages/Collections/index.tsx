@@ -1,18 +1,22 @@
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FolderPlus, Upload } from 'lucide-react'
+import { FolderPlus, LayoutGrid, List, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { useLocalStorageState } from 'ahooks'
 import { api, ApiError } from '@/api/client'
 import { Button, Select, Spinner } from '@dianwo.co/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { CollectionFolder } from '@/components/CollectionFolder'
+import { CollectionListItem } from '@/components/CollectionListItem'
 import type { CollectionDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
+import { cx } from '@/utils'
 import s from './index.module.less'
 
 type CollectionSort = 'name' | 'createdAt' | 'updatedAt'
+type CollectionViewMode = 'card' | 'list'
 
 const CollectionsPage: React.FC = () => {
   const t = useTranslate()
@@ -21,6 +25,10 @@ const CollectionsPage: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState(false)
   const [sortBy, setSortBy] = useState<CollectionSort>('name')
+  const [viewMode, setViewMode] = useLocalStorageState<CollectionViewMode>(
+    'dianwo.collections.viewMode',
+    { defaultValue: 'card' }
+  )
   const [createOpen, setCreateOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -59,6 +67,12 @@ const CollectionsPage: React.FC = () => {
     }
     return items
   }, [collections, sortBy])
+
+  const openCollection = (collection: Collection) => {
+    navigate(`/collections/${collection.id}`, {
+      state: { collection } satisfies CollectionDetailState,
+    })
+  }
 
   const handleCreated = (collection: Collection) => {
     setCreateOpen(false)
@@ -110,6 +124,28 @@ const CollectionsPage: React.FC = () => {
               <option value="createdAt">{t('collections.sortCreatedAt')}</option>
               <option value="updatedAt">{t('collections.sortUpdatedAt')}</option>
             </Select>
+            <div className={s.ViewToggle} role="group" aria-label={t('collections.viewMode')}>
+              <button
+                type="button"
+                className={cx(s.ViewButton, viewMode !== 'list' && s.ViewButtonActive)}
+                aria-label={t('collections.cardView')}
+                aria-pressed={viewMode !== 'list'}
+                title={t('collections.cardView')}
+                onClick={() => setViewMode('card')}
+              >
+                <LayoutGrid className={s.ViewIcon} />
+              </button>
+              <button
+                type="button"
+                className={cx(s.ViewButton, viewMode === 'list' && s.ViewButtonActive)}
+                aria-label={t('collections.listView')}
+                aria-pressed={viewMode === 'list'}
+                title={t('collections.listView')}
+                onClick={() => setViewMode('list')}
+              >
+                <List className={s.ViewIcon} />
+              </button>
+            </div>
           </div>
         )}
         <Button
@@ -194,17 +230,25 @@ const CollectionsPage: React.FC = () => {
         </div>
       )}
 
-      {!loading && collections.length > 0 && (
+      {!loading && collections.length > 0 && viewMode === 'list' && (
+        <div className={s.List}>
+          {sortedCollections.map((collection) => (
+            <CollectionListItem
+              key={collection.id}
+              collection={collection}
+              onOpen={() => openCollection(collection)}
+            />
+          ))}
+        </div>
+      )}
+
+      {!loading && collections.length > 0 && viewMode !== 'list' && (
         <div className={s.Grid}>
           {sortedCollections.map((collection) => (
             <CollectionFolder
               key={collection.id}
               collection={collection}
-              onOpen={() =>
-                navigate(`/collections/${collection.id}`, {
-                  state: { collection } satisfies CollectionDetailState,
-                })
-              }
+              onOpen={() => openCollection(collection)}
             />
           ))}
         </div>
