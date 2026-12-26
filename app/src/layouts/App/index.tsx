@@ -1,5 +1,5 @@
 import React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Slot } from 'radix-ui'
 import { useLocalStorageState } from 'ahooks'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -44,8 +44,10 @@ export const AppShell: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const sidebarCollapsed = mobile ? false : Boolean(collapsed)
   const showMobileMenuButton = mobile && (pathname === '/' || pathname === '/collections')
+  const mainRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: 'auto' })
     window.scrollTo({ top: 0, behavior: 'auto' })
     setMobileMenuOpen(false)
   }, [pathname])
@@ -244,7 +246,7 @@ export const AppShell: React.FC = () => {
         </button>
       )}
 
-      <main className={s.Main}>
+      <main ref={mainRef} className={s.Main}>
         <Outlet />
       </main>
 

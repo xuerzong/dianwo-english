@@ -55,6 +55,8 @@ const SettingsPage: React.FC = () => {
   }, [clearMobileInitialTab, mobileInitialTab])
 
   useEffect(() => {
+    const main = document.querySelector('main')
+    main?.scrollTo({ top: 0, behavior: 'auto' })
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [activeTab])
 

@@ -6,6 +6,20 @@
   min-height: var(--app-height);
   display: flex;
 
+  &:not([data-mobile]) {
+    height: var(--app-height);
+    overflow: hidden;
+
+    .Main {
+      height: calc(var(--app-height) - 1rem);
+      margin: 0.5rem 0.5rem 0.5rem var(--sidebar-width);
+      border: var(--border-width) solid var(--border-color);
+      border-radius: var(--border-radius-lg);
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+  }
+
   &[data-collapse] {
     --sidebar-width: var(--sider-collapsed-width);
   }
@@ -93,7 +107,6 @@
   flex-direction: column;
   width: var(--sidebar-width);
   padding: 1rem;
-  border-right: var(--border-width) solid var(--border-color);
   background-color: var(--page-background);
   overflow-y: auto;
   overflow-x: hidden;
@@ -213,14 +226,6 @@
 }
 
 :global(html.dark) {
-  .Sidebar {
-    background-color: var(--background-color);
-  }
-
-  .Main {
-    background-color: var(--page-background);
-  }
-
   .NavItem:hover {
     border-color: rgb(var(--color-neutral-700));
     background-color: rgb(var(--color-neutral-700));
