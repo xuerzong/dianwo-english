@@ -23,6 +23,44 @@
   font-weight: bold;
 }
 
+.ModeGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  padding: 0.125rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 62.5rem;
+  background-color: var(--background-color);
+}
+
+.ModeButton {
+  padding: 0.25rem 0.75rem;
+  border: none;
+  border-radius: 62.5rem;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+.ModeButtonActive {
+  background-color: var(--primary-soft);
+  color: var(--primary);
+
+  &:hover {
+    color: var(--primary);
+  }
+}
+
 .Toggles {
   display: flex;
   flex-wrap: wrap;

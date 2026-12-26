@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, ChevronDown, Sparkles } from 'lucide-react'
+import { AlertCircle, ChevronDown, Sparkles, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -8,7 +8,9 @@ import { api, ApiError, contentsApi } from '@/api/client'
 import { Button, Field, Input, Textarea } from '@dianwo.co/ui'
 import type { BreadcrumbItem } from '@/components/Breadcrumbs'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { TitleBar } from '@/components/TitleBar'
+import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
@@ -21,6 +23,7 @@ import type {
   WordCollocation,
   WordDetails,
   WordExample,
+  WordGenerateOptions,
   WordInflection,
   WordKind,
   WordSense,
@@ -30,6 +33,117 @@ import { formatUpos } from '@/utils/content'
 import s from './index.module.less'
 
 const MAX_WORD_LENGTH = 100
+
+const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
+  phonetic: true,
+  meaning: true,
+  inflections: true,
+  collocations: true,
+  collocationExamples: true,
+  collocationLimit: 5,
+  examplesPerCollocation: 1,
+  examples: true,
+  exampleLimit: 3,
+  overwriteExamples: false,
+  overwrite: true,
+}
+
+type DeleteTarget =
+  | { type: 'inflection'; index: number; label: string; form: string }
+  | { type: 'sense'; index: number; upos: string; phrases: number; examples: number }
+  | { type: 'phrase'; senseIndex: number; phraseIndex: number; phrase: string; examples: number }
+  | { type: 'collocation'; index: number; phrase: string; examples: number }
+
+const mergeExamples = (existing: WordExample[], incoming: WordExample[]): WordExample[] => {
+  const seen = new Set(existing.map((example) => example.sentence.trim().toLowerCase()))
+  const next = [...existing]
+  for (const example of incoming) {
+    const key = example.sentence.trim().toLowerCase()
+    if (!key || seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    next.push(example)
+  }
+  return next
+}
+
+const mergePhrases = (
+  existing: WordSense['phrases'],
+  incoming: WordSense['phrases']
+): WordSense['phrases'] => {
+  const next = existing.map((phrase) => ({ ...phrase, examples: [...phrase.examples] }))
+  for (const phrase of incoming) {
+    const key = phrase.phrase.trim().toLowerCase()
+    const match = next.find((item) => item.phrase.trim().toLowerCase() === key)
+    if (match) {
+      match.examples = mergeExamples(match.examples, phrase.examples)
+    } else {
+      next.push({ ...phrase, examples: [...phrase.examples] })
+    }
+  }
+  return next
+}
+
+const mergeSenses = (existing: WordSense[], incoming: WordSense[]): WordSense[] => {
+  const next = existing.map((sense) => ({
+    ...sense,
+    phrases: sense.phrases.map((phrase) => ({ ...phrase, examples: [...phrase.examples] })),
+  }))
+  for (const sense of incoming) {
+    const match = next.find(
+      (item) =>
+        item.upos.trim().toLowerCase() === sense.upos.trim().toLowerCase() &&
+        item.translation.trim().toLowerCase() === sense.translation.trim().toLowerCase()
+    )
+    if (match) {
+      match.phrases = mergePhrases(match.phrases, sense.phrases)
+    } else {
+      next.push({
+        ...sense,
+        phrases: sense.phrases.map((phrase) => ({ ...phrase, examples: [...phrase.examples] })),
+      })
+    }
+  }
+  return next
+}
+
+const mergeInflections = (
+  existing: WordInflection[],
+  incoming: WordInflection[]
+): WordInflection[] => {
+  const seen = new Set(
+    existing.map((item) => `${item.label.trim().toLowerCase()}|${item.form.trim().toLowerCase()}`)
+  )
+  const next = [...existing]
+  for (const item of incoming) {
+    const key = `${item.label.trim().toLowerCase()}|${item.form.trim().toLowerCase()}`
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    next.push(item)
+  }
+  return next
+}
+
+const mergeMeaning = (existing: string, incoming: string | null, overwrite: boolean): string => {
+  const value = incoming?.trim()
+  if (!value) {
+    return existing
+  }
+  if (overwrite || !existing.trim()) {
+    return value
+  }
+  const parts = existing
+    .split('；')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (parts.includes(value)) {
+    return existing
+  }
+  return [...parts, value].join('；')
+}
 
 const looksLikePhrase = (value: string): boolean => {
   return /\s/.test(value.trim())
@@ -137,6 +251,10 @@ const WordCreatePage: React.FC = () => {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [continueAdding, setContinueAdding] = useState(false)
+  const [generateOpen, setGenerateOpen] = useState(false)
+  const [generateOptions, setGenerateOptions] =
+    useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
 
   const collectionsQuery = useQuery({
     queryKey: ['collections'],
@@ -199,29 +317,89 @@ const WordCreatePage: React.FC = () => {
     setDetailsOpen(false)
   }
 
-  const applyDetails = (details: WordDetails, target: string, nextKind: WordKind) => {
+  const applyDetails = (
+    details: WordDetails,
+    target: string,
+    nextKind: WordKind,
+    options: WordGenerateOptions
+  ) => {
     const nextSenses = details.senses ?? []
     const nextCollocations = (details.collocations ?? []).map(normalizeCollocation)
-    setPhonetic(nextKind === 'word' ? (details.phonetic ?? '') : '')
-    setMeaning(details.meaning ?? nextSenses.map((sense) => sense.translation).join('；'))
-    setSenses(nextKind === 'word' ? nextSenses : [])
-    setInflections(nextKind === 'word' ? (details.inflections ?? []) : [])
-    setCollocations(nextKind === 'word' && nextSenses.length === 0 ? nextCollocations : [])
-    setExamples(nextKind === 'phrase' ? (details.examples ?? []) : [])
+    const overwrite = options.overwrite
+    if (nextKind === 'word') {
+      if (options.phonetic && details.phonetic) {
+        setPhonetic((current) => (overwrite || !current.trim() ? details.phonetic ?? '' : current))
+      }
+      if (options.meaning) {
+        const nextMeaning =
+          details.meaning ?? nextSenses.map((sense) => sense.translation).join('；') ?? null
+        setMeaning((current) => mergeMeaning(current, nextMeaning, overwrite))
+      }
+      if (options.inflections) {
+        const incoming = details.inflections ?? []
+        setInflections((current) =>
+          overwrite ? incoming : mergeInflections(current, incoming)
+        )
+      }
+      setSenses((current) => (overwrite ? nextSenses : mergeSenses(current, nextSenses)))
+      setCollocations((current) => {
+        if (nextSenses.length > 0) {
+          return []
+        }
+        if (overwrite) {
+          return nextCollocations
+        }
+        const next = [...current]
+        for (const item of nextCollocations) {
+          const match = next.find(
+            (existing) =>
+              existing.phrase.trim().toLowerCase() === item.phrase.trim().toLowerCase()
+          )
+          if (match) {
+            match.examples = mergeExamples(match.examples, item.examples)
+          } else {
+            next.push(item)
+          }
+        }
+        return next
+      })
+      setExamples([])
+    } else {
+      if (options.meaning) {
+        setMeaning((current) => mergeMeaning(current, details.meaning ?? null, overwrite))
+      }
+      if (options.examples) {
+        const incoming = details.examples ?? []
+        setExamples((current) =>
+          overwrite ? incoming : mergeExamples(current, incoming)
+        )
+      }
+      setSenses([])
+      setInflections([])
+      setCollocations([])
+    }
     setGeneratedFor(target)
     setDetailsOpen(true)
     setError(null)
   }
 
   const generateMutation = useMutation({
-    mutationFn: async ({ target, nextKind }: { target: string; nextKind: WordKind }) => {
+    mutationFn: async ({
+      target,
+      nextKind,
+      options,
+    }: {
+      target: string
+      nextKind: WordKind
+      options: WordGenerateOptions
+    }) => {
       if (!llmAvailable) {
         throw new Error(t('words.llmRequired'))
       }
-      return generateWordDetails(target, llm, nextKind)
+      return generateWordDetails(target, llm, nextKind, options)
     },
     onSuccess: (details, variables) => {
-      applyDetails(details, variables.target, variables.nextKind)
+      applyDetails(details, variables.target, variables.nextKind, variables.options)
     },
     onError: (nextError) => {
       setError(
@@ -233,7 +411,7 @@ const WordCreatePage: React.FC = () => {
   })
   const generating = generateMutation.isPending
 
-  const lookup = () => {
+  const openGenerate = () => {
     const target = word.trim()
     if (!target) {
       setError(t('words.needWord'))
@@ -244,7 +422,16 @@ const WordCreatePage: React.FC = () => {
       return
     }
     setError(null)
-    generateMutation.mutate({ target, nextKind: kind })
+    setGenerateOpen(true)
+  }
+
+  const generate = (options: WordGenerateOptions) => {
+    const target = word.trim()
+    if (!target) {
+      return
+    }
+    setGenerateOptions(options)
+    generateMutation.mutate({ target, nextKind: kind, options })
   }
 
   const buildPayload = (details?: WordDetails): CreatePayload => {
@@ -343,7 +530,11 @@ const WordCreatePage: React.FC = () => {
     const alreadyGenerated = generatedFor === target
     if (llmAvailable && !alreadyGenerated) {
       try {
-        const details = await generateMutation.mutateAsync({ target, nextKind: kind })
+        const details = await generateMutation.mutateAsync({
+          target,
+          nextKind: kind,
+          options: generateOptions,
+        })
         const payload = buildPayload(details)
         if (meaning.trim()) {
           payload.meaning = meaning.trim()
@@ -383,6 +574,135 @@ const WordCreatePage: React.FC = () => {
     }
     setKind(nextKind)
     resetDetails()
+  }
+
+  const requestDeleteInflection = (index: number) => {
+    const item = inflections[index]
+    if (!item) {
+      return
+    }
+    setDeleteTarget({ type: 'inflection', index, label: item.label, form: item.form })
+  }
+
+  const requestDeleteSense = (index: number) => {
+    const sense = senses[index]
+    if (!sense) {
+      return
+    }
+    const examples = sense.phrases.reduce(
+      (total, phrase) => total + phrase.examples.length,
+      0
+    )
+    setDeleteTarget({
+      type: 'sense',
+      index,
+      upos: sense.upos,
+      phrases: sense.phrases.length,
+      examples,
+    })
+  }
+
+  const requestDeletePhrase = (senseIndex: number, phraseIndex: number) => {
+    const phrase = senses[senseIndex]?.phrases[phraseIndex]
+    if (!phrase) {
+      return
+    }
+    setDeleteTarget({
+      type: 'phrase',
+      senseIndex,
+      phraseIndex,
+      phrase: phrase.phrase,
+      examples: phrase.examples.length,
+    })
+  }
+
+  const requestDeleteCollocation = (index: number) => {
+    const item = collocations[index]
+    if (!item) {
+      return
+    }
+    setDeleteTarget({
+      type: 'collocation',
+      index,
+      phrase: item.phrase,
+      examples: item.examples.length,
+    })
+  }
+
+  const confirmDelete = () => {
+    const target = deleteTarget
+    if (!target) {
+      return
+    }
+    if (target.type === 'inflection') {
+      setInflections((items) => items.filter((_, index) => index !== target.index))
+    } else if (target.type === 'sense') {
+      setSenses((items) => items.filter((_, index) => index !== target.index))
+    } else if (target.type === 'phrase') {
+      setSenses((items) =>
+        items.map((sense, index) =>
+          index === target.senseIndex
+            ? {
+                ...sense,
+                phrases: sense.phrases.filter(
+                  (_, phraseIndex) => phraseIndex !== target.phraseIndex
+                ),
+              }
+            : sense
+        )
+      )
+    } else {
+      setCollocations((items) => items.filter((_, index) => index !== target.index))
+    }
+    setDeleteTarget(null)
+  }
+
+  let deleteTitle = ''
+  let deleteDescription = ''
+  if (deleteTarget) {
+    if (deleteTarget.type === 'inflection') {
+      deleteTitle = t('words.deleteInflectionTitle')
+      deleteDescription = t('words.deleteInflectionConfirm', {
+        label: deleteTarget.label,
+        form: deleteTarget.form,
+      })
+    } else if (deleteTarget.type === 'sense') {
+      deleteTitle = t('words.deleteSenseTitle')
+      const upos = formatUpos(deleteTarget.upos) || deleteTarget.upos
+      if (deleteTarget.phrases > 0 || deleteTarget.examples > 0) {
+        deleteDescription = t('words.deleteSenseConfirmCascade', {
+          upos,
+          phrases: deleteTarget.phrases,
+          examples: deleteTarget.examples,
+        })
+      } else {
+        deleteDescription = t('words.deleteSenseConfirm', { upos })
+      }
+    } else if (deleteTarget.type === 'phrase') {
+      deleteTitle = t('words.deletePhraseTitle')
+      if (deleteTarget.examples > 0) {
+        deleteDescription = t('words.deletePhraseConfirmCascade', {
+          phrase: deleteTarget.phrase,
+          examples: deleteTarget.examples,
+        })
+      } else {
+        deleteDescription = t('words.deletePhraseConfirm', {
+          phrase: deleteTarget.phrase,
+        })
+      }
+    } else {
+      deleteTitle = t('words.deleteCollocationTitle')
+      if (deleteTarget.examples > 0) {
+        deleteDescription = t('words.deleteCollocationConfirmCascade', {
+          phrase: deleteTarget.phrase,
+          examples: deleteTarget.examples,
+        })
+      } else {
+        deleteDescription = t('words.deleteCollocationConfirm', {
+          phrase: deleteTarget.phrase,
+        })
+      }
+    }
   }
 
   useEffect(() => {
@@ -449,7 +769,7 @@ const WordCreatePage: React.FC = () => {
                     return
                   }
                   if (llmAvailable && generatedFor !== word.trim()) {
-                    lookup()
+                    openGenerate()
                     return
                   }
                   save(false)
@@ -458,13 +778,14 @@ const WordCreatePage: React.FC = () => {
               {llmAvailable && (
                 <Button
                   variant="soft"
+                  size="sm"
                   className={s.LookupButton}
                   loading={generating && !saving}
                   disabled={!word.trim() || busy}
-                  onClick={() => lookup()}
+                  onClick={() => openGenerate()}
                 >
-                  <Sparkles />
-                  {generating && !saving ? t('words.lookingUp') : t('words.lookup')}
+                  {!(generating && !saving) && <Sparkles />}
+                  {generating && !saving ? t('library.generating') : t('library.aiGenerate')}
                 </Button>
               )}
             </div>
@@ -531,7 +852,17 @@ const WordCreatePage: React.FC = () => {
                       <div className={s.ChipList}>
                         {inflections.map((item, index) => (
                           <span key={`${item.label}-${index}`} className={s.Chip}>
-                            {item.label} {item.form}
+                            <span className={s.ChipLabel}>{item.label}</span>
+                            <strong className={s.ChipValue}>{item.form}</strong>
+                            <button
+                              type="button"
+                              className={s.ItemDelete}
+                              title={t('common.delete')}
+                              aria-label={t('common.delete')}
+                              onClick={() => requestDeleteInflection(index)}
+                            >
+                              <Trash2 />
+                            </button>
                           </span>
                         ))}
                       </div>
@@ -540,41 +871,135 @@ const WordCreatePage: React.FC = () => {
                   {kind === 'word' && senses.length > 0 && (
                     <div className={s.DetailBlock}>
                       <span className={s.DetailLabel}>{t('words.senses')}</span>
-                      {senses.map((sense, index) => (
-                        <div key={`${sense.upos}-${index}`} className={s.SenseItem}>
-                          <strong>
-                            {formatUpos(sense.upos) || sense.upos} · {sense.translation}
-                          </strong>
-                          {sense.phrases.map((phrase, phraseIndex) => (
-                            <p key={`${phrase.phrase}-${phraseIndex}`}>
-                              {phrase.phrase}
-                              {phrase.translation ? ` · ${phrase.translation}` : ''}
-                            </p>
-                          ))}
-                        </div>
-                      ))}
+                      <div className={s.SenseList}>
+                        {senses.map((sense, index) => (
+                          <div key={`${sense.upos}-${index}`} className={s.SenseItem}>
+                            <div className={s.SenseHead}>
+                              <span className={s.SenseUpos}>
+                                {formatUpos(sense.upos) || sense.upos}
+                              </span>
+                              <span className={s.SenseTranslation}>{sense.translation}</span>
+                              <button
+                                type="button"
+                                className={s.ItemDelete}
+                                title={t('common.delete')}
+                                aria-label={t('common.delete')}
+                                onClick={() => requestDeleteSense(index)}
+                              >
+                                <Trash2 />
+                              </button>
+                            </div>
+                            {sense.phrases.length > 0 && (
+                              <div className={s.PhraseList}>
+                                {sense.phrases.map((phrase, phraseIndex) => (
+                                  <div
+                                    key={`${phrase.phrase}-${phraseIndex}`}
+                                    className={s.PhraseItem}
+                                  >
+                                    <div className={s.PhraseHead}>
+                                      <strong className={s.PhraseText}>{phrase.phrase}</strong>
+                                      {phrase.translation && (
+                                        <span className={s.PhraseTranslation}>
+                                          {phrase.translation}
+                                        </span>
+                                      )}
+                                      <button
+                                        type="button"
+                                        className={s.ItemDelete}
+                                        title={t('common.delete')}
+                                        aria-label={t('common.delete')}
+                                        onClick={() => requestDeletePhrase(index, phraseIndex)}
+                                      >
+                                        <Trash2 />
+                                      </button>
+                                    </div>
+                                    {phrase.examples.length > 0 && (
+                                      <div className={s.ExampleList}>
+                                        {phrase.examples.map((example, exampleIndex) => (
+                                          <div
+                                            key={`${example.sentence}-${exampleIndex}`}
+                                            className={s.ExampleItem}
+                                          >
+                                            <p className={s.ExampleSentence}>
+                                              {example.sentence}
+                                            </p>
+                                            {example.translation && (
+                                              <span className={s.ExampleTranslation}>
+                                                {example.translation}
+                                              </span>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                   {kind === 'word' && senses.length === 0 && collocations.length > 0 && (
                     <div className={s.DetailBlock}>
                       <span className={s.DetailLabel}>{t('words.collocations')}</span>
-                      {collocations.map((item, index) => (
-                        <p key={`${item.phrase}-${index}`}>
-                          {item.phrase}
-                          {item.meaning ? ` · ${item.meaning}` : ''}
-                        </p>
-                      ))}
+                      <div className={s.PhraseList}>
+                        {collocations.map((item, index) => (
+                          <div key={`${item.phrase}-${index}`} className={s.PhraseItem}>
+                            <div className={s.PhraseHead}>
+                              <strong className={s.PhraseText}>{item.phrase}</strong>
+                              {item.meaning && (
+                                <span className={s.PhraseTranslation}>{item.meaning}</span>
+                              )}
+                              <button
+                                type="button"
+                                className={s.ItemDelete}
+                                title={t('common.delete')}
+                                aria-label={t('common.delete')}
+                                onClick={() => requestDeleteCollocation(index)}
+                              >
+                                <Trash2 />
+                              </button>
+                            </div>
+                            {item.examples.length > 0 && (
+                              <div className={s.ExampleList}>
+                                {item.examples.map((example, exampleIndex) => (
+                                  <div
+                                    key={`${example.sentence}-${exampleIndex}`}
+                                    className={s.ExampleItem}
+                                  >
+                                    <p className={s.ExampleSentence}>{example.sentence}</p>
+                                    {example.translation && (
+                                      <span className={s.ExampleTranslation}>
+                                        {example.translation}
+                                      </span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                   {kind === 'phrase' && examples.length > 0 && (
                     <div className={s.DetailBlock}>
                       <span className={s.DetailLabel}>{t('words.examples')}</span>
-                      {examples.map((item, index) => (
-                        <div key={`${item.sentence}-${index}`} className={s.ExampleItem}>
-                          <p>{item.sentence}</p>
-                          {item.translation && <span>{item.translation}</span>}
-                        </div>
-                      ))}
+                      <div className={s.ExampleList}>
+                        {examples.map((item, index) => (
+                          <div
+                            key={`${item.sentence}-${index}`}
+                            className={s.ExampleItem}
+                          >
+                            <p className={s.ExampleSentence}>{item.sentence}</p>
+                            {item.translation && (
+                              <span className={s.ExampleTranslation}>{item.translation}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -617,12 +1042,31 @@ const WordCreatePage: React.FC = () => {
           >
             {saving && !continueAdding
               ? generating
-                ? t('words.lookingUp')
+                ? t('library.generating')
                 : t('words.addingNow')
               : t('words.addToCollection')}
           </Button>
         </div>
       </div>
+
+      <WordGenerateDialog
+        open={generateOpen}
+        onOpenChange={setGenerateOpen}
+        kind={kind}
+        scope="create"
+        options={generateOptions}
+        onConfirm={(options) => generate(options)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={deleteTitle}
+        description={deleteDescription}
+        confirmLabel={t('common.delete')}
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

@@ -266,6 +266,7 @@ export interface WordGenerateOptions {
   examples: boolean
   exampleLimit: number
   overwriteExamples: boolean
+  overwrite: boolean
 }
 
 export interface WordDetails {

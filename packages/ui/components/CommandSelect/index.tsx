@@ -195,6 +195,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
             <Command.Input
               className={s.MobileInput}
               placeholder={t('common.search')}
+              autoCapitalize="none"
               autoFocus
             />
           </div>
@@ -202,7 +203,12 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
       ) : (
         <div className={s.SearchRow}>
           <Search className={s.SearchIcon} />
-          <Command.Input className={s.Input} placeholder={t('common.search')} autoFocus />
+          <Command.Input
+            className={s.Input}
+            placeholder={t('common.search')}
+            autoCapitalize="none"
+            autoFocus
+          />
         </div>
       )}
       <Command.List className={cx(s.List, isMobile && s.MobileList)}>

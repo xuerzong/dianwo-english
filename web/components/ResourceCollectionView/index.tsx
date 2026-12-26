@@ -263,6 +263,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
             onChange={(event) => setSearchInput(event.target.value)}
             placeholder="搜索当前集合内容"
             aria-label="搜索当前集合内容"
+            autoCapitalize="none"
           />
         </label>
         <div className={styles.KindFilters} aria-label="内容类型">

@@ -142,6 +142,7 @@ const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
   examples: true,
   exampleLimit: 3,
   overwriteExamples: false,
+  overwrite: true,
 }
 
 const optionsForScope = (
@@ -1131,7 +1132,7 @@ const WordEditorPage: React.FC = () => {
                       disabled={!llmAvailable || !word.trim()}
                       onClick={() => openGenerate('basic')}
                     >
-                      <Sparkles />
+                      {!generating && <Sparkles />}
                       {generating
                         ? t('words.generating')
                         : isEditing
@@ -1205,7 +1206,7 @@ const WordEditorPage: React.FC = () => {
                           disabled={!llmAvailable || !word.trim()}
                           onClick={() => openGenerate('inflections')}
                         >
-                          <Sparkles />
+                          {!generating && <Sparkles />}
                           {generating
                             ? t('words.generating')
                             : isEditing
@@ -1287,7 +1288,7 @@ const WordEditorPage: React.FC = () => {
                           disabled={!llmAvailable || !word.trim()}
                           onClick={() => openGenerate('senses')}
                         >
-                          <Sparkles />
+                          {!generating && <Sparkles />}
                           {generating
                             ? t('words.generating')
                             : isEditing
@@ -1551,7 +1552,7 @@ const WordEditorPage: React.FC = () => {
                           disabled={!llmAvailable || !word.trim()}
                           onClick={() => openGenerate('collocations')}
                         >
-                          <Sparkles />
+                          {!generating && <Sparkles />}
                           {generating
                             ? t('words.generating')
                             : isEditing
@@ -1712,7 +1713,7 @@ const WordEditorPage: React.FC = () => {
                       disabled={!llmAvailable || !word.trim()}
                       onClick={() => openGenerate('examples')}
                     >
-                      <Sparkles />
+                      {!generating && <Sparkles />}
                       {generating
                         ? t('words.generating')
                         : isEditing

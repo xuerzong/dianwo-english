@@ -26,6 +26,7 @@ const DEFAULT_OPTIONS: WordGenerateOptions = {
   examples: true,
   exampleLimit: 3,
   overwriteExamples: false,
+  overwrite: true,
 }
 
 const endpoint = (baseUrl: string): string => {

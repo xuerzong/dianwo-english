@@ -35,6 +35,7 @@ export const SiteHeaderSearch: React.FC = () => {
         onChange={(event) => setValue(event.target.value)}
         placeholder="搜索资源"
         aria-label="搜索资源"
+        autoCapitalize="none"
       />
       <button type="submit" className={styles.Button} aria-label="搜索">
         <LuSearch className={styles.Icon} />

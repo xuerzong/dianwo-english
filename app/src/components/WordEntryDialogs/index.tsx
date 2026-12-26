@@ -420,11 +420,12 @@ export const WordPhraseDialog: React.FC<DeletableDialogProps<WordPhraseDialogVal
                 type="button"
                 variant="soft"
                 size="sm"
+                className={s.AiButton}
                 loading={ai.generating}
                 disabled={ai.disabled}
                 onClick={() => ai.generate()}
               >
-                <Sparkles />
+                {!ai.generating && <Sparkles />}
                 {ai.generating ? t('library.generating') : t('library.aiGenerate')}
               </Button>
             }
@@ -589,11 +590,12 @@ export const WordExampleDialog: React.FC<DeletableDialogProps<WordExample>> = ({
                 type="button"
                 variant="soft"
                 size="sm"
+                className={s.AiButton}
                 loading={ai.generating}
                 disabled={ai.disabled}
                 onClick={() => ai.generate()}
               >
-                <Sparkles />
+                {!ai.generating && <Sparkles />}
                 {ai.generating ? t('library.generating') : t('library.aiGenerate')}
               </Button>
             }

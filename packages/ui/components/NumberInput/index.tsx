@@ -48,6 +48,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         max={max}
         step={step}
         disabled={disabled}
+        autoCapitalize="none"
         aria-label={ariaLabel}
         onChange={(event) => {
           const next = Number(event.target.value)
